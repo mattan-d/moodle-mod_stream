@@ -42,7 +42,9 @@ $string['collectionmode_plugin_required'] = 'The {$a} plugin is required for aut
 $string['connectionfailed'] = 'Connection failed: ';
 $string['connectionok'] = 'Connection working.';
 $string['connectionsettings'] = 'Connection settings';
-$string['connectionsettings_desc'] = 'These settings define how Moodle connects to Stream.';
+$string['connectionsettings_desc'] = 'These settings define how Moodle connects to Stream. Prefer configuring Stream URL and key once in local_stream; this activity inherits them automatically.';
+$string['connectionsettings_from_local'] = 'Connection settings (from local_stream)';
+$string['connectionsettings_from_local_desc'] = 'API endpoint and account ID are taken from the local_stream plugin.<br>Endpoint: <code>{$a->url}</code><br>Key: <code>{$a->key}</code><br><a href="{$a->link}">Edit in local_stream settings</a>';
 $string['connectionstatus'] = 'Connection status';
 $string['defaultincludeaudio'] = 'Default Include Audio';
 $string['defaultincludeaudio_desc'] = 'Set the default value for the "Include Audio" checkbox when creating new Stream activities. When enabled, new activities will have audio enabled by default.';

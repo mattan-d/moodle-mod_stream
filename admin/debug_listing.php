@@ -24,6 +24,7 @@
 
 require(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
+require_once($CFG->dirroot . '/mod/stream/lib.php');
 require_once($CFG->dirroot . '/mod/stream/locallib.php');
 require_once($CFG->dirroot . '/mod/stream/classes/external/listing.php');
 
@@ -45,8 +46,8 @@ $PAGE->set_url(new moodle_url('/mod/stream/admin/debug_listing.php', [
 $PAGE->set_title(get_string('debuglisting', 'mod_stream'));
 $PAGE->set_heading(get_string('debuglisting', 'mod_stream'));
 
-$config = get_config('stream');
-$accountid = (string) ($config->accountid ?? '');
+$conn = stream_get_connection_config();
+$accountid = (string) ($conn->accountid ?? '');
 $accountmasked = $accountid === '' ? '(empty)' : (substr($accountid, 0, 4) . '…' . substr($accountid, -4)
         . ' (len=' . strlen($accountid) . ')');
 
@@ -114,13 +115,14 @@ $pre = static function($value): string {
 
 // 1) Config.
 $configrows = [
-        'apiendpoint' => $config->apiendpoint ?? '(missing)',
+        'source' => $conn->source,
+        'apiendpoint' => $conn->apiendpoint !== '' ? $conn->apiendpoint : '(missing)',
         'accountid' => $accountmasked,
         'current_moodle_user' => fullname($USER) . ' <' . $USER->email . '>',
         'request_email' => $email,
         'plugin_version' => get_config('mod_stream', 'version'),
 ];
-$section('1) Moodle Stream config', $pre($configrows), empty($config->apiendpoint) ? 'danger' : 'secondary');
+$section('1) Moodle Stream config', $pre($configrows), empty($conn->apiendpoint) ? 'danger' : 'secondary');
 
 // 2) Raw API call.
 $post = [

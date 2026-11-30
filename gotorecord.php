@@ -24,11 +24,13 @@
 
 require_once(__DIR__ . '/../../config.php');
 require_once($CFG->libdir . '/filelib.php');
+require_once(__DIR__ . '/lib.php');
 
 require_login();
 
-$endpoint = rtrim((string) get_config('stream', 'apiendpoint'), '/');
-$accountid = (string) get_config('stream', 'accountid');
+$conn = stream_get_connection_config();
+$endpoint = rtrim((string) $conn->apiendpoint, '/');
+$accountid = (string) $conn->accountid;
 
 if ($endpoint === '' || $accountid === '') {
     throw new \moodle_exception('connectionfailed', 'mod_stream');

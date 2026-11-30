@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 require_once($CFG->dirroot . '/course/moodleform_mod.php');
+require_once($CFG->dirroot . '/mod/stream/lib.php');
 require_once($CFG->dirroot . '/mod/stream/locallib.php');
 
 /**
@@ -183,9 +184,10 @@ class mod_stream_mod_form extends moodleform_mod {
 
         // Only show video search if collection mode is disabled
         $mform->addElement('html', '<div id="video-search-container">');
+        $conn = stream_get_connection_config();
         $mform->addElement('html', $OUTPUT->render_from_template('mod_stream/search', [
-                'endpoint' => get_config('stream', 'apiendpoint'),
-                'token' => get_config('stream', 'accountid'),
+                'endpoint' => $conn->apiendpoint,
+                'token' => $conn->accountid,
                 'email' => $USER->email,
                 'recordurl' => (new moodle_url('/mod/stream/gotorecord.php'))->out(false),
         ]));

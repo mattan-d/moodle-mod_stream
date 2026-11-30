@@ -181,6 +181,42 @@ function stream_get_coursemodule_info($cm) {
 }
 
 /**
+ * Resolve Stream API connection settings.
+ *
+ * Prefer local_stream (streamurl / streamkey) when available so admins configure
+ * the endpoint once. Fall back to mod_stream settings when local_stream is absent
+ * or those values are empty.
+ *
+ * @return stdClass {apiendpoint:string, accountid:string, source:string}
+ */
+function stream_get_connection_config() {
+    $config = (object) [
+        'apiendpoint' => '',
+        'accountid' => '',
+        'source' => 'none',
+    ];
+
+    $localurl = trim((string) get_config('local_stream', 'streamurl'));
+    $localkey = trim((string) get_config('local_stream', 'streamkey'));
+    if ($localurl !== '' && $localkey !== '') {
+        $config->apiendpoint = rtrim($localurl, '/');
+        $config->accountid = $localkey;
+        $config->source = 'local_stream';
+        return $config;
+    }
+
+    $modurl = trim((string) get_config('stream', 'apiendpoint'));
+    $modkey = trim((string) get_config('stream', 'accountid'));
+    if ($modurl !== '' || $modkey !== '') {
+        $config->apiendpoint = rtrim($modurl, '/');
+        $config->accountid = $modkey;
+        $config->source = 'mod_stream';
+    }
+
+    return $config;
+}
+
+/**
  * Whether local_stream is configured for link-only mode (no Stream sync/upload).
  *
  * When local_stream/storage = STORAGE_NODOWNLOAD ("ללא סנכרון"), recordings are

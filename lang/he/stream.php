@@ -39,7 +39,9 @@ $string['collectionmode_help'] = 'כאשר מופעל, פעילות זו יכו�
 $string['connectionfailed'] = 'החיבור נכשל: ';
 $string['connectionok'] = 'החיבור פעיל.';
 $string['connectionsettings'] = 'הגדרות חיבור';
-$string['connectionsettings_desc'] = 'הגדרות אלו מגדירות כיצד Moodle מתחבר ל-Stream.';
+$string['connectionsettings_desc'] = 'הגדרות אלו מגדירות כיצד Moodle מתחבר ל-Stream. מומלץ להגדיר את כתובת ה-URL ואת המפתח פעם אחת ב-local_stream; פעילות זו יורשת אותם אוטומטית.';
+$string['connectionsettings_from_local'] = 'הגדרות חיבור (מתוך local_stream)';
+$string['connectionsettings_from_local_desc'] = 'כתובת ה-API ומזהה החשבון נלקחים מתוסף local_stream.<br>כתובת: <code>{$a->url}</code><br>מפתח: <code>{$a->key}</code><br><a href="{$a->link}">עריכה בהגדרות local_stream</a>';
 $string['connectionstatus'] = 'סטטוס חיבור';
 $string['identifier'] = 'מזהי וידאו';
 $string['defaultincludeaudio'] = 'כלול שמע כברירת מחדל';

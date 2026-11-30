@@ -27,6 +27,8 @@
 
 namespace mod_stream;
 
+require_once(__DIR__ . '/lib.php');
+
 use mod_stream\local\jwt_helper;
 
 /**
@@ -141,7 +143,8 @@ class stream_video {
      * @return string
      */
     public static function fallback_thumbnail_url($videoid) {
-        $endpoint = rtrim((string) (get_config('stream', 'apiendpoint') ?: ''), '/');
+        $conn = \stream_get_connection_config();
+        $endpoint = rtrim((string) ($conn->apiendpoint ?: ''), '/');
         if ($endpoint === '' || $videoid === '' || $videoid === null) {
             return '';
         }
@@ -261,7 +264,8 @@ class stream_video {
     public static function player($cmid, $identifier, $includeaudio = false, $autoplay = false, $audioonly = false) {
         global $USER;
 
-        $config = get_config('stream');
+        $config = \stream_get_connection_config();
+        $endpoint = rtrim((string) $config->apiendpoint, '/');
         $payload = [
                 'identifier' => $identifier,
                 'matricula' => $cmid,
@@ -283,12 +287,12 @@ class stream_video {
         if ($showaudio) {
             $html .= "<div class='stream-background stream-audio-player'><iframe class='stream-audio-iframe' width='960px' style='height: 150px !important;' height='100px' frameborder='0' " .
                     "allowfullscreen allow='autoplay; fullscreen; encrypted-media' " .
-                    "src='{$config->apiendpoint}/embed-audio/{$identifier}?token=" . urlencode($token) . "'></iframe></div>";
+                    "src='{$endpoint}/embed-audio/{$identifier}?token=" . urlencode($token) . "'></iframe></div>";
         }
 
         if (empty($audioonly)) {
             $html .= "<div class='stream-background'><iframe class='stream-video-iframe' width='960px' height='540px' frameborder='0' " .
-                    "allowfullscreen {$videoallow} src='{$config->apiendpoint}/embed/{$identifier}?{$query}'></iframe></div>";
+                    "allowfullscreen {$videoallow} src='{$endpoint}/embed/{$identifier}?{$query}'></iframe></div>";
         }
 
         return $html;
@@ -310,12 +314,13 @@ class stream_video {
      */
     public static function call($data = [], $withdebug = false) {
         self::$lastdebug = null;
-        $config = get_config('stream');
-        if (empty($config->apiendpoint)) {
+        $config = \stream_get_connection_config();
+        if (empty($config->apiendpoint) || empty($config->accountid)) {
             if ($withdebug) {
                 self::$lastdebug = [
                         'ok' => false,
-                        'error' => 'apiendpoint is not configured',
+                        'error' => 'apiendpoint/accountid is not configured (local_stream or mod_stream)',
+                        'source' => $config->source,
                         'url' => '',
                         'post' => $data,
                         'raw' => '',

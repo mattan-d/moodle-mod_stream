@@ -25,6 +25,7 @@
 defined('MOODLE_INTERNAL') || die;
 
 require_once($CFG->libdir . '/resourcelib.php');
+require_once(__DIR__ . '/lib.php');
 require_once(__DIR__ . '/locallib.php');
 
 $ADMIN->add('modsettings', new admin_externalpage(
@@ -42,8 +43,10 @@ $ADMIN->add('modsettings', new admin_externalpage(
 ));
 
 if ($ADMIN->fulltree) {
+    $conn = stream_get_connection_config();
+    $fromlocal = ($conn->source === 'local_stream');
 
-    if (get_config('stream', 'accountid')) {
+    if (!empty($conn->accountid)) {
         $helper = new \mod_stream\stream_video();
         $check = json_decode($helper->call(['connection' => true]));
         if (isset($check->status) && $check->status == 'failed') {
@@ -62,17 +65,30 @@ if ($ADMIN->fulltree) {
         $settings->add($connectionstatus);
     }
 
-    $settings->add(new admin_setting_heading('stream/connectionsettings',
-            get_string('connectionsettings', 'mod_stream'),
-            get_string('connectionsettings_desc', 'mod_stream')));
+    if ($fromlocal) {
+        $localsettingsurl = new moodle_url('/admin/settings.php', ['section' => 'local_stream_settings']);
+        $masked = substr($conn->accountid, 0, 4) . '…' . substr($conn->accountid, -4);
+        $inherited = get_string('connectionsettings_from_local_desc', 'mod_stream', (object) [
+                'url' => $conn->apiendpoint,
+                'key' => $masked,
+                'link' => $localsettingsurl->out(false),
+        ]);
+        $settings->add(new admin_setting_heading('stream/connectionsettings',
+                get_string('connectionsettings_from_local', 'mod_stream'),
+                $inherited));
+    } else {
+        $settings->add(new admin_setting_heading('stream/connectionsettings',
+                get_string('connectionsettings', 'mod_stream'),
+                get_string('connectionsettings_desc', 'mod_stream')));
 
-    $settings->add(new admin_setting_configtext('stream/apiendpoint',
-            get_string('apiendpoint', 'mod_stream'),
-            get_string('apiendpoint_desc', 'mod_stream'), 'https://demo.stream-platform.cloud'));
+        $settings->add(new admin_setting_configtext('stream/apiendpoint',
+                get_string('apiendpoint', 'mod_stream'),
+                get_string('apiendpoint_desc', 'mod_stream'), 'https://demo.stream-platform.cloud'));
 
-    $settings->add(new admin_setting_configpasswordunmask('stream/accountid',
-            get_string('accountid', 'mod_stream'),
-            get_string('accountid_desc', 'mod_stream'), ''));
+        $settings->add(new admin_setting_configpasswordunmask('stream/accountid',
+                get_string('accountid', 'mod_stream'),
+                get_string('accountid_desc', 'mod_stream'), ''));
+    }
 
     $settings->add(new admin_setting_configtextarea('stream/audioplayer_idnumbers',
             get_string('audioplayer_idnumbers', 'mod_stream'),
