@@ -386,6 +386,19 @@
   width: 100%;
 }
 
+.stream-linkonly-container {
+  margin: 1rem 0 2rem;
+}
+
+.stream-linkonly-list .stream-recording-link {
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.stream-linkonly-list .stream-recording-link:hover {
+  text-decoration: underline;
+}
+
 .playlist-thumbnail {
   width: 100px;
   height: 56px;

@@ -107,6 +107,32 @@ if (trim(strip_tags($stream->intro))) {
     echo $OUTPUT->box(format_module_intro('stream', $stream, $cm->id), 'generalbox', 'intro');
 }
 
+// local_stream "ללא סנכרון" (STORAGE_NODOWNLOAD): show external recording links only — no Stream player.
+if (stream_is_link_only_mode()) {
+    $links = stream_get_external_recording_links($stream);
+    // Intro often already contains the recording link from local_stream embed.
+    // Only render an extra links list when we have structured records and intro has no anchor.
+    $introhaslink = (bool) preg_match('/<a\s[^>]*href=/i', (string) $stream->intro);
+    if (!$introhaslink) {
+        echo $OUTPUT->heading(get_string('recordinglinks', 'mod_stream'), 4);
+        echo $OUTPUT->render_from_template('mod_stream/linkonly', [
+            'haslinks' => !empty($links),
+            'links' => array_map(static function($item) {
+                return [
+                    'title' => $item->title,
+                    'url' => $item->url,
+                ];
+            }, $links),
+        ]);
+    } else if (empty($links) && !trim(strip_tags($stream->intro))) {
+        echo $OUTPUT->notification(get_string('recordinglinkmissing', 'mod_stream'), 'notifyinfo');
+    }
+
+    stream_update_grades($stream, $USER->id);
+    echo $OUTPUT->footer();
+    exit;
+}
+
 $show_noresults_notification = function(array $requestedidentifiers = []) use ($OUTPUT): void {
     if (!empty($requestedidentifiers)) {
         echo $OUTPUT->notification(

@@ -1,0 +1,29 @@
+{{!
+    This file is part of Moodle - http://moodle.org/
+
+    @template mod_stream/linkonly
+
+    Link-only view when local_stream storage is "no download" / no sync.
+
+    Example context (json):
+    {
+        "haslinks": true,
+        "links": [
+            {"title": "Recording 1", "url": "https://example.com/play/1"}
+        ]
+    }
+}}
+<div class="stream-linkonly-container">
+    {{#haslinks}}
+    <ul class="list-group stream-linkonly-list">
+        {{#links}}
+        <li class="list-group-item">
+            <a class="stream-recording-link" href="{{url}}" target="_blank" rel="noopener noreferrer">{{title}}</a>
+        </li>
+        {{/links}}
+    </ul>
+    {{/haslinks}}
+    {{^haslinks}}
+    <div class="alert alert-info">{{#str}}recordinglinkmissing, mod_stream{{/str}}</div>
+    {{/haslinks}}
+</div>

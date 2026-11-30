@@ -181,6 +181,94 @@ function stream_get_coursemodule_info($cm) {
 }
 
 /**
+ * Whether local_stream is configured for link-only mode (no Stream sync/upload).
+ *
+ * When local_stream/storage = STORAGE_NODOWNLOAD ("ללא סנכרון"), recordings are
+ * exposed as external play URLs instead of Stream embeds.
+ *
+ * @return bool
+ */
+function stream_is_link_only_mode() {
+    global $CFG;
+
+    if (!class_exists('local_stream_help')) {
+        $locallib = $CFG->dirroot . '/local/stream/locallib.php';
+        if (!file_exists($locallib)) {
+            return false;
+        }
+        require_once($locallib);
+    }
+
+    if (!class_exists('local_stream_help')) {
+        return false;
+    }
+
+    return (int) get_config('local_stream', 'storage') === (int) local_stream_help::STORAGE_NODOWNLOAD;
+}
+
+/**
+ * Resolve external recording play URLs for a Stream activity (link-only mode).
+ *
+ * @param stdClass $stream
+ * @return array<int,stdClass> Objects with title + url.
+ */
+function stream_get_external_recording_links(stdClass $stream) {
+    global $DB, $CFG;
+
+    $links = [];
+    if (!$DB->get_manager()->table_exists('local_stream_rec')) {
+        return $links;
+    }
+
+    if (!class_exists('local_stream_help')) {
+        $locallib = $CFG->dirroot . '/local/stream/locallib.php';
+        if (file_exists($locallib)) {
+            require_once($locallib);
+        }
+    }
+
+    $recs = $DB->get_records('local_stream_rec', ['moduleid' => $stream->id], 'starttime DESC, id DESC');
+    foreach ($recs as $rec) {
+        $url = '';
+        $title = !empty($rec->topic) ? (string) $rec->topic : get_string('recordinglink', 'mod_stream');
+
+        if (class_exists('local_stream_help')) {
+            $help = new local_stream_help();
+            $resolved = $help->get_meeting($rec);
+            if ($resolved instanceof moodle_url) {
+                $url = $resolved->out(false);
+            } else if (is_string($resolved) && $resolved !== '') {
+                $url = $resolved;
+            }
+        }
+
+        if ($url === '' && !empty($rec->recordingdata)) {
+            $data = json_decode($rec->recordingdata);
+            if (is_object($data)) {
+                if (!empty($data->play_url)) {
+                    $url = (string) $data->play_url;
+                } else if (!empty($data->playbackUrl)) {
+                    $url = (string) $data->playbackUrl;
+                } else if (!empty($data->webUrl)) {
+                    $url = (string) $data->webUrl;
+                }
+            }
+        }
+
+        if ($url === '') {
+            continue;
+        }
+
+        $item = new stdClass();
+        $item->title = $title;
+        $item->url = $url;
+        $links[] = $item;
+    }
+
+    return $links;
+}
+
+/**
  * Parse comma-separated video identifiers from the activity identifier field.
  *
  * @param string|null $identifier
