@@ -71,9 +71,12 @@ class jwt_helper {
         }
 
         if ($expires) {
-            $payload['iat'] = time();
-            $payload['nbf'] = time();
-            $payload['exp'] = time() + $expires;
+            // nbf slightly in the past so Stream still accepts the token when Moodle's
+            // clock is ahead of the Stream host (Firebase JWT leeway defaults to 0).
+            $now = time();
+            $payload['iat'] = $now;
+            $payload['nbf'] = $now - 120;
+            $payload['exp'] = $now + $expires;
         }
 
         $segments = [];
