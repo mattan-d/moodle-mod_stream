@@ -107,10 +107,11 @@ if (trim(strip_tags($stream->intro))) {
     echo $OUTPUT->box(format_module_intro('stream', $stream, $cm->id), 'generalbox', 'intro');
 }
 
-// local_stream "ללא סנכרון" (STORAGE_NODOWNLOAD): external Zoom/Teams play URLs as links.
-// Videos selected from the Stream catalog (incl. YouTube) still use the normal player —
-// they do not depend on Moodle↔Stream file sync.
-if (stream_is_link_only_mode() && !stream_activity_has_manual_videos($stream)) {
+// local_stream "ללא סנכרון" (STORAGE_NODOWNLOAD):
+// - Videos that exist in the Stream catalog (picker selection or streamid) → normal player.
+// - Only true external Zoom/Teams URLs without a Stream id → link list.
+$playableids = stream_get_playable_video_ids($stream);
+if (stream_is_link_only_mode() && empty($playableids)) {
     $links = stream_get_external_recording_links($stream);
     // Intro often already contains the recording link from local_stream embed.
     // Only render an extra links list when we have structured records and intro has no anchor.
@@ -133,6 +134,11 @@ if (stream_is_link_only_mode() && !stream_activity_has_manual_videos($stream)) {
     stream_update_grades($stream, $USER->id);
     echo $OUTPUT->footer();
     exit;
+}
+
+// Prefer catalog IDs (picker + local_stream streamid) when identifier is empty/external.
+if (!empty($playableids)) {
+    $stream->identifier = implode(',', $playableids);
 }
 
 $show_noresults_notification = function(array $requestedidentifiers = []) use ($OUTPUT): void {

@@ -243,29 +243,61 @@ function stream_is_link_only_mode() {
 }
 
 /**
- * Whether a Stream activity has manually selected Stream video IDs.
+ * Stream video IDs that should play in the normal embed player.
  *
- * Used so link-only (no-sync) mode still embeds YouTube / Stream catalog videos
- * chosen in the activity picker, while Zoom-style external recordings stay links.
+ * Includes activity picker selections and local_stream_rec rows that already have
+ * a Stream catalog id (streamid). Used so link-only (no-sync) mode still embeds
+ * list/YouTube videos instead of showing them as external links.
+ *
+ * @param stdClass $stream
+ * @return string[]
+ */
+function stream_get_playable_video_ids(stdClass $stream) {
+    global $DB;
+
+    $ids = [];
+
+    $identifier = trim((string) ($stream->identifier ?? ''));
+    if ($identifier !== '' && $identifier !== 'auto_collection') {
+        foreach (explode(',', $identifier) as $id) {
+            $id = trim($id);
+            if ($id === '' || $id === 'auto_collection' || $id === 'external') {
+                continue;
+            }
+            $ids[$id] = $id;
+        }
+    }
+
+    if ($DB->get_manager()->table_exists('local_stream_rec')) {
+        $recs = $DB->get_records('local_stream_rec', ['moduleid' => (int) $stream->id], 'starttime DESC, id DESC',
+                'id, streamid');
+        foreach ($recs as $rec) {
+            $streamid = trim((string) ($rec->streamid ?? ''));
+            if ($streamid === '' || $streamid === '0') {
+                continue;
+            }
+            $ids[$streamid] = $streamid;
+        }
+    }
+
+    return array_values($ids);
+}
+
+/**
+ * Whether a Stream activity has videos that belong in the normal player.
  *
  * @param stdClass $stream
  * @return bool
  */
 function stream_activity_has_manual_videos(stdClass $stream) {
-    $identifier = trim((string) ($stream->identifier ?? ''));
-    if ($identifier === '' || $identifier === 'auto_collection') {
-        return false;
-    }
-
-    $ids = array_filter(array_map('trim', explode(',', $identifier)), static function($id) {
-        return $id !== '' && $id !== 'auto_collection' && $id !== 'external';
-    });
-
-    return !empty($ids);
+    return !empty(stream_get_playable_video_ids($stream));
 }
 
 /**
  * Resolve external recording play URLs for a Stream activity (link-only mode).
+ *
+ * Only returns recordings that are not available as Stream catalog embeds
+ * (no streamid). Catalog videos are played via the normal player instead.
  *
  * @param stdClass $stream
  * @return array<int,stdClass> Objects with title + url.
@@ -287,6 +319,11 @@ function stream_get_external_recording_links(stdClass $stream) {
 
     $recs = $DB->get_records('local_stream_rec', ['moduleid' => $stream->id], 'starttime DESC, id DESC');
     foreach ($recs as $rec) {
+        // Already on Stream — play via embed, not as an external link.
+        if (!empty($rec->streamid) && (string) $rec->streamid !== '0') {
+            continue;
+        }
+
         $url = '';
         $title = !empty($rec->topic) ? (string) $rec->topic : get_string('recordinglink', 'mod_stream');
 
