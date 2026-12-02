@@ -277,13 +277,38 @@ class stream_video {
 
         $token = jwt_helper::encode($config->accountid, $payload, HOURSECS);
 
+        if (is_array($video)) {
+            $video = (object) $video;
+        }
+        $source = '';
+        if (is_object($video) && !empty($video->source)) {
+            $source = (string) $video->source;
+        } else {
+            $rows = self::get_videos_by_id([(string) $identifier]);
+            if (!empty($rows[0])) {
+                $video = $rows[0];
+                $source = (string) ($video->source ?? '');
+            }
+        }
+
         $html = '';
+        $videoallow = "allow='autoplay; fullscreen; encrypted-media; picture-in-picture'";
+
+        // YouTube catalog items: Stream /embed often redirects to /error/ (privacy/status).
+        // Embed YouTube directly so the activity stays playable without Stream sync.
+        $youtubeurl = \stream_youtube_embed_url($source, !empty($autoplay));
+        if ($youtubeurl !== '' && empty($audioonly)) {
+            $safeurl = htmlspecialchars($youtubeurl, ENT_QUOTES, 'UTF-8');
+            $html .= "<div class='stream-background'><iframe class='stream-video-iframe' width='960px' height='540px' frameborder='0' " .
+                    "allowfullscreen {$videoallow} src='{$safeurl}'></iframe></div>";
+            return $html;
+        }
+
         $query = 'token=' . urlencode($token);
         if ($autoplay) {
             // Compatible with Stream/VideoTube embeds that read autoplay from the URL.
             $query .= '&autoplay=1';
         }
-        $videoallow = "allow='autoplay; fullscreen; encrypted-media; picture-in-picture'";
 
         $showaudio = !empty($includeaudio) || !empty($audioonly);
         if ($showaudio) {
