@@ -357,10 +357,20 @@
   position: relative;
 }
 
-.stream-main-video .stream-background iframe {
+.stream-main-video .stream-background {
   width: 100%;
+}
+
+.stream-main-video .stream-background iframe.stream-video-iframe,
+.stream-main-video .stream-background iframe {
+  display: block;
+  width: 100%;
+  max-width: 100%;
   aspect-ratio: 16 / 9;
   height: auto;
+  min-height: 240px;
+  border: 0;
+  background: #000;
 }
 
 .stream-ai-tools {
