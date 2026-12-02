@@ -364,41 +364,42 @@ class stream_video {
 
         $html .= '<script>
 (function () {
-    if (!window.streamAiSeekBound) {
-        window.streamAiSeekBound = true;
-        window.addEventListener("message", function (event) {
-            var data = event.data || {};
-            if (data.context !== "stream" || data.action !== "seek") {
-                return;
-            }
-            var frame = document.querySelector(".stream-main-video iframe.stream-video-iframe, .stream-video-iframe");
-            if (frame && frame.contentWindow) {
-                frame.contentWindow.postMessage(data, "*");
-            }
-        });
+    if (window.streamAiToolsBound) {
+        return;
     }
-    document.querySelectorAll(".stream-summary-button").forEach(function (button) {
-        if (button.dataset.bound === "1") {
+    window.streamAiToolsBound = true;
+    window.addEventListener("message", function (event) {
+        var data = event.data || {};
+        if (data.context !== "stream" || data.action !== "seek") {
             return;
         }
-        button.dataset.bound = "1";
-        button.addEventListener("click", function () {
-            var panel = document.getElementById(button.getAttribute("aria-controls"));
-            if (!panel) {
-                return;
+        var frame = document.querySelector(".stream-main-video iframe.stream-video-iframe, iframe.stream-video-iframe");
+        if (frame && frame.contentWindow) {
+            frame.contentWindow.postMessage(data, "*");
+        }
+    });
+    document.addEventListener("click", function (event) {
+        var button = event.target && event.target.closest ? event.target.closest(".stream-summary-button") : null;
+        if (!button) {
+            return;
+        }
+        var panel = document.getElementById(button.getAttribute("aria-controls"));
+        if (!panel) {
+            return;
+        }
+        var open = panel.hasAttribute("hidden");
+        if (open) {
+            panel.removeAttribute("hidden");
+            var frame = panel.querySelector("iframe");
+            if (frame && !frame.getAttribute("src")) {
+                frame.setAttribute("src", frame.getAttribute("data-src"));
             }
-            var open = panel.hasAttribute("hidden");
-            if (open) {
-                panel.removeAttribute("hidden");
-                var frame = panel.querySelector("iframe");
-                if (frame && !frame.getAttribute("src")) {
-                    frame.setAttribute("src", frame.getAttribute("data-src"));
-                }
-            } else {
-                panel.setAttribute("hidden", "hidden");
-            }
-            button.setAttribute("aria-expanded", open ? "true" : "false");
-        });
+            panel.setAttribute("tabindex", "-1");
+            panel.focus();
+        } else {
+            panel.setAttribute("hidden", "hidden");
+        }
+        button.setAttribute("aria-expanded", open ? "true" : "false");
     });
 })();
 </script>';

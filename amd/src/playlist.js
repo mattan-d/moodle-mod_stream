@@ -318,7 +318,17 @@ define(['jquery', 'core/ajax', 'core/str'], function($, ajax, str) {
         if (!data || typeof data !== 'object') {
             return;
         }
-        if (data.context !== 'stream' || data.action !== 'ended') {
+        if (data.context !== 'stream') {
+            return;
+        }
+        if (data.action === 'seek') {
+            var frame = document.querySelector('.stream-main-video iframe.stream-video-iframe, iframe.stream-video-iframe');
+            if (frame && frame.contentWindow) {
+                frame.contentWindow.postMessage(data, '*');
+            }
+            return;
+        }
+        if (data.action !== 'ended') {
             return;
         }
         if (!activeContext.playlistItem || !activeContext.container) {
@@ -405,6 +415,34 @@ define(['jquery', 'core/ajax', 'core/str'], function($, ajax, str) {
             });
 
             window.addEventListener('message', onStreamMessage);
+
+            if (!window.streamAiToolsBound) {
+                window.streamAiToolsBound = true;
+                document.addEventListener('click', function(event) {
+                    var button = event.target && event.target.closest
+                        ? event.target.closest('.stream-summary-button') : null;
+                    if (!button) {
+                        return;
+                    }
+                    var panel = document.getElementById(button.getAttribute('aria-controls'));
+                    if (!panel) {
+                        return;
+                    }
+                    var open = panel.hasAttribute('hidden');
+                    if (open) {
+                        panel.removeAttribute('hidden');
+                        var summaryFrame = panel.querySelector('iframe');
+                        if (summaryFrame && !summaryFrame.getAttribute('src')) {
+                            summaryFrame.setAttribute('src', summaryFrame.getAttribute('data-src'));
+                        }
+                        panel.setAttribute('tabindex', '-1');
+                        panel.focus();
+                    } else {
+                        panel.setAttribute('hidden', 'hidden');
+                    }
+                    button.setAttribute('aria-expanded', open ? 'true' : 'false');
+                });
+            }
 
             document.addEventListener('visibilitychange', function() {
                 if (document.hidden) {
