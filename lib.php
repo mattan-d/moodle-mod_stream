@@ -294,53 +294,6 @@ function stream_activity_has_manual_videos(stdClass $stream) {
 }
 
 /**
- * Extract an 11-character YouTube video id from a source URL or raw id.
- *
- * @param string $source
- * @return string Empty when not a YouTube URL/id.
- */
-function stream_youtube_id_from_source($source) {
-    $source = trim((string) $source);
-    if ($source === '') {
-        return '';
-    }
-
-    if (preg_match('/^[A-Za-z0-9_-]{11}$/', $source)) {
-        return $source;
-    }
-
-    if (!preg_match(
-            '/(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=|shorts\/)|youtu\.be\/)([^"&?\/\s]{11})/i',
-            $source,
-            $matches
-    )) {
-        return '';
-    }
-
-    return (string) $matches[1];
-}
-
-/**
- * Build a YouTube iframe embed URL.
- *
- * @param string $source YouTube watch/embed/share URL or raw id.
- * @param bool $autoplay
- * @return string Empty when source is not YouTube.
- */
-function stream_youtube_embed_url($source, $autoplay = false) {
-    $id = stream_youtube_id_from_source($source);
-    if ($id === '') {
-        return '';
-    }
-
-    $url = 'https://www.youtube.com/embed/' . rawurlencode($id) . '?rel=0&cc_load_policy=1';
-    if ($autoplay) {
-        $url .= '&autoplay=1';
-    }
-    return $url;
-}
-
-/**
  * Resolve external recording play URLs for a Stream activity (link-only mode).
  *
  * Only returns recordings that are not available as Stream catalog embeds
