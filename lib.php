@@ -243,6 +243,28 @@ function stream_is_link_only_mode() {
 }
 
 /**
+ * Whether a Stream activity has manually selected Stream video IDs.
+ *
+ * Used so link-only (no-sync) mode still embeds YouTube / Stream catalog videos
+ * chosen in the activity picker, while Zoom-style external recordings stay links.
+ *
+ * @param stdClass $stream
+ * @return bool
+ */
+function stream_activity_has_manual_videos(stdClass $stream) {
+    $identifier = trim((string) ($stream->identifier ?? ''));
+    if ($identifier === '' || $identifier === 'auto_collection') {
+        return false;
+    }
+
+    $ids = array_filter(array_map('trim', explode(',', $identifier)), static function($id) {
+        return $id !== '' && $id !== 'auto_collection' && $id !== 'external';
+    });
+
+    return !empty($ids);
+}
+
+/**
  * Resolve external recording play URLs for a Stream activity (link-only mode).
  *
  * @param stdClass $stream

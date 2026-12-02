@@ -257,11 +257,13 @@ class stream_video {
      * @param boolean $includeaudio
      * @param boolean $autoplay Whether the player should start automatically.
      * @param boolean $audioonly Whether to show only the audio player (no video).
+     * @param stdClass|null $video Metadata row, including has_topic_summary and has_ai_chat when known.
      *
      * @return string
      * @throws \dml_exception
      */
-    public static function player($cmid, $identifier, $includeaudio = false, $autoplay = false, $audioonly = false) {
+    public static function player($cmid, $identifier, $includeaudio = false, $autoplay = false, $audioonly = false,
+            $video = null) {
         global $USER;
 
         $config = \stream_get_connection_config();
@@ -295,6 +297,112 @@ class stream_video {
                     "allowfullscreen {$videoallow} src='{$endpoint}/embed/{$identifier}?{$query}'></iframe></div>";
         }
 
+        $html .= self::ai_tools_html($endpoint, (string) $identifier, $token, $video);
+
+        return $html;
+    }
+
+    /**
+     * Summary button and page-level AI chat for one video.
+     *
+     * Shown only when Stream reports that the feature exists for this recording.
+     *
+     * @param string $endpoint
+     * @param string $identifier
+     * @param string $token
+     * @param stdClass|null $video
+     * @return string
+     */
+    private static function ai_tools_html(string $endpoint, string $identifier, string $token, $video): string {
+        if (is_array($video)) {
+            $video = (object) $video;
+        }
+        if ($video === null || (!isset($video->has_topic_summary) && !isset($video->has_ai_chat))) {
+            $rows = self::get_videos_by_id([$identifier]);
+            $video = $rows[0] ?? $video;
+        }
+        if (!is_object($video)) {
+            return '';
+        }
+
+        $hasSummary = !empty($video->has_topic_summary);
+        $hasChat = !empty($video->has_ai_chat);
+        if (!$hasSummary && !$hasChat) {
+            return '';
+        }
+
+        $safeid = preg_replace('/[^A-Za-z0-9_-]/', '', $identifier);
+        $base = $endpoint . '/embed/' . rawurlencode($identifier) . '?token=' . urlencode($token);
+        $html = '<div class="stream-ai-tools">';
+
+        if ($hasSummary) {
+            $panelid = 'stream-summary-' . $safeid;
+            $summaryurl = $base . '&companion=summary';
+            $html .= '<button type="button" class="stream-summary-button" aria-expanded="false" aria-controls="' .
+                    $panelid . '">' .
+                    '<span class="stream-summary-button-icon" aria-hidden="true">AI</span>' .
+                    '<span class="stream-summary-button-label">' .
+                    htmlspecialchars(get_string('topicsummarybutton', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
+                    '</span></button>';
+            $html .= '<div id="' . $panelid . '" class="stream-summary-panel" hidden>' .
+                    '<iframe class="stream-summary-frame" title="' .
+                    htmlspecialchars(get_string('summaryframetitle', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
+                    '" data-src="' . htmlspecialchars($summaryurl, ENT_QUOTES, 'UTF-8') . '"></iframe></div>';
+        }
+
+        if ($hasChat) {
+            $chaturl = $base . '&companion=chat';
+            $html .= '<section class="stream-ai-chat" aria-label="' .
+                    htmlspecialchars(get_string('aichatheading', 'mod_stream'), ENT_QUOTES, 'UTF-8') . '">' .
+                    '<h3 class="stream-ai-chat-heading">' .
+                    htmlspecialchars(get_string('aichatheading', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
+                    '</h3>' .
+                    '<iframe class="stream-ai-chat-frame" title="' .
+                    htmlspecialchars(get_string('aichatframetitle', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
+                    '" src="' . htmlspecialchars($chaturl, ENT_QUOTES, 'UTF-8') . '"></iframe></section>';
+        }
+
+        $html .= '<script>
+(function () {
+    if (!window.streamAiSeekBound) {
+        window.streamAiSeekBound = true;
+        window.addEventListener("message", function (event) {
+            var data = event.data || {};
+            if (data.context !== "stream" || data.action !== "seek") {
+                return;
+            }
+            var frame = document.querySelector(".stream-main-video iframe.stream-video-iframe, .stream-video-iframe");
+            if (frame && frame.contentWindow) {
+                frame.contentWindow.postMessage(data, "*");
+            }
+        });
+    }
+    document.querySelectorAll(".stream-summary-button").forEach(function (button) {
+        if (button.dataset.bound === "1") {
+            return;
+        }
+        button.dataset.bound = "1";
+        button.addEventListener("click", function () {
+            var panel = document.getElementById(button.getAttribute("aria-controls"));
+            if (!panel) {
+                return;
+            }
+            var open = panel.hasAttribute("hidden");
+            if (open) {
+                panel.removeAttribute("hidden");
+                var frame = panel.querySelector("iframe");
+                if (frame && !frame.getAttribute("src")) {
+                    frame.setAttribute("src", frame.getAttribute("data-src"));
+                }
+            } else {
+                panel.setAttribute("hidden", "hidden");
+            }
+            button.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+    });
+})();
+</script>';
+        $html .= '</div>';
         return $html;
     }
 

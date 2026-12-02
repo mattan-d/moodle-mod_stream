@@ -24,6 +24,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['aichatframetitle'] = 'שיחה עם AI על הסרטון';
+$string['aichatheading'] = 'שיחה עם AI';
 $string['accountid'] = 'מזהה חשבון Stream';
 $string['accountid_desc'] = '';
 $string['apiendpoint'] = 'כתובת קצה API של Stream';
@@ -31,6 +33,8 @@ $string['apiendpoint_desc'] = 'בחר את כתובת ה-API של Stream שבה 
 $string['apiidentifier'] = 'מזהה API של Stream';
 $string['apiidentifier_desc'] = 'שדה המזהה לשימוש בעת קריאה ל-API של Stream';
 $string['before'] = 'לפני';
+$string['summaryframetitle'] = 'סיכום ההקלטה';
+$string['topicsummarybutton'] = 'סיכום לפי נושאים (AI)';
 $string['builtinaudioplayer'] = 'סוגי קורסים עם נגן שמע מובנה';
 $string['builtinaudioplayer_desc'] = 'תבנית לזיהוי שמות קורסים קצרים באמצעות ביטויים רגולריים.';
 $string['collectionmode'] = 'מצב איסוף הקלטות וידאו';

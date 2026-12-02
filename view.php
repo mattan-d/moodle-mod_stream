@@ -107,8 +107,10 @@ if (trim(strip_tags($stream->intro))) {
     echo $OUTPUT->box(format_module_intro('stream', $stream, $cm->id), 'generalbox', 'intro');
 }
 
-// local_stream "ללא סנכרון" (STORAGE_NODOWNLOAD): show external recording links only — no Stream player.
-if (stream_is_link_only_mode()) {
+// local_stream "ללא סנכרון" (STORAGE_NODOWNLOAD): external Zoom/Teams play URLs as links.
+// Videos selected from the Stream catalog (incl. YouTube) still use the normal player —
+// they do not depend on Moodle↔Stream file sync.
+if (stream_is_link_only_mode() && !stream_activity_has_manual_videos($stream)) {
     $links = stream_get_external_recording_links($stream);
     // Intro often already contains the recording link from local_stream embed.
     // Only render an extra links list when we have structured records and intro has no anchor.
@@ -277,7 +279,7 @@ if (!empty($videos)) {
     $videos[0]->viewed = true;
 
     $helper = new \mod_stream\stream_video();
-    $initial_player = $helper->player($cm->id, $videos[0]->id, $includeaudio, false, $audioonly);
+    $initial_player = $helper->player($cm->id, $videos[0]->id, $includeaudio, false, $audioonly, $videos[0]);
 }
 
 $template_data = [
