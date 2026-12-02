@@ -396,18 +396,14 @@
   display: none;
 }
 
-.stream-summary-frame,
-.stream-ai-chat-frame {
+.stream-summary-frame {
   display: block;
   width: 100%;
   max-width: none;
+  height: 28rem;
   border: 1px solid #dee2e6;
   border-radius: 0.25rem;
   background: #fff;
-}
-
-.stream-summary-frame {
-  height: 28rem;
 }
 
 .stream-ai-chat-heading {
@@ -415,7 +411,13 @@
 }
 
 .stream-ai-chat-frame {
+  display: block;
+  width: 100%;
+  max-width: none;
   height: 32rem;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
 }
 
 .playlist-item {
