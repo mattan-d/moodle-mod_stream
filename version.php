@@ -25,8 +25,8 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version = 2026120209;
+$plugin->version = 2026120210;
 $plugin->requires = 2017111300;
-$plugin->release = 'v2.4.14';
+$plugin->release = 'v2.4.15';
 $plugin->component = 'mod_stream';
 $plugin->maturity = MATURITY_STABLE;

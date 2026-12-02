@@ -342,13 +342,11 @@ class stream_video {
         if ($hasSummary) {
             $panelid = 'stream-summary-' . $safeid;
             $summaryurl = $base . '&companion=summary';
-            $html .= '<button type="button" class="stream-summary-button" aria-expanded="false" aria-controls="' .
+            $html .= '<button type="button" class="btn btn-secondary stream-summary-button" aria-expanded="false" aria-controls="' .
                     $panelid . '">' .
-                    '<span class="stream-summary-button-icon" aria-hidden="true">AI</span>' .
-                    '<span class="stream-summary-button-label">' .
                     htmlspecialchars(get_string('topicsummarybutton', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
-                    '</span></button>';
-            $html .= '<div id="' . $panelid . '" class="stream-summary-panel" hidden>' .
+                    '</button>';
+            $html .= '<div id="' . $panelid . '" class="stream-summary-panel mt-2" hidden>' .
                     '<iframe class="stream-summary-frame" title="' .
                     htmlspecialchars(get_string('summaryframetitle', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
                     '" data-src="' . htmlspecialchars($summaryurl, ENT_QUOTES, 'UTF-8') . '"></iframe></div>';
@@ -358,7 +356,7 @@ class stream_video {
             $chaturl = $base . '&companion=chat';
             $html .= '<section class="stream-ai-chat" aria-label="' .
                     htmlspecialchars(get_string('aichatheading', 'mod_stream'), ENT_QUOTES, 'UTF-8') . '">' .
-                    '<h3 class="stream-ai-chat-heading">' .
+                    '<h3 class="h5 stream-ai-chat-heading">' .
                     htmlspecialchars(get_string('aichatheading', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
                     '</h3>' .
                     '<iframe class="stream-ai-chat-frame" title="' .
