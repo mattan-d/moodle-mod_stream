@@ -281,7 +281,7 @@ class stream_video {
             $video = (object) $video;
         }
 
-        $html = '';
+        $mediahtml = '';
         $query = 'token=' . urlencode($token);
         if ($autoplay) {
             // Compatible with Stream/VideoTube embeds that read autoplay from the URL.
@@ -291,33 +291,47 @@ class stream_video {
 
         $showaudio = !empty($includeaudio) || !empty($audioonly);
         if ($showaudio) {
-            $html .= "<div class='stream-background stream-audio-player'><iframe class='stream-audio-iframe' width='960px' style='height: 150px !important;' height='100px' frameborder='0' " .
+            $mediahtml .= "<div class='stream-background stream-audio-player'><iframe class='stream-audio-iframe' width='960px' style='height: 150px !important;' height='100px' frameborder='0' " .
                     "allowfullscreen allow='autoplay; fullscreen; encrypted-media' " .
                     "src='{$endpoint}/embed-audio/{$identifier}?token=" . urlencode($token) . "'></iframe></div>";
         }
 
         if (empty($audioonly)) {
-            $html .= "<div class='stream-background'><iframe class='stream-video-iframe' width='960px' height='540px' frameborder='0' " .
+            $mediahtml .= "<div class='stream-background'><iframe class='stream-video-iframe' width='960px' height='540px' frameborder='0' " .
                     "allowfullscreen {$videoallow} src='{$endpoint}/embed/{$identifier}?{$query}'></iframe></div>";
         }
 
-        $html .= self::ai_tools_html($endpoint, (string) $identifier, $token, $video);
+        $aitools = self::ai_tools_parts($endpoint, (string) $identifier, $token, $video);
+
+        // Chat sits beside the player; meeting summary stays under the video.
+        if ($aitools['chat'] !== '') {
+            $html = '<div class="stream-player-layout has-chat">' .
+                    '<div class="stream-player-primary">' . $mediahtml . $aitools['summary'] . '</div>' .
+                    '<aside class="stream-player-chat">' . $aitools['chat'] . '</aside>' .
+                    '</div>' . $aitools['script'];
+        } else {
+            $html = $mediahtml . $aitools['summary'] . $aitools['script'];
+        }
 
         return $html;
     }
 
     /**
-     * Summary button and page-level AI chat for one video.
-     *
-     * Shown only when Stream reports that the feature exists for this recording.
+     * Summary button / AI chat markup for one video.
      *
      * @param string $endpoint
      * @param string $identifier
      * @param string $token
      * @param stdClass|null $video
-     * @return string
+     * @return array{summary:string,chat:string,script:string}
      */
-    private static function ai_tools_html(string $endpoint, string $identifier, string $token, $video): string {
+    private static function ai_tools_parts(string $endpoint, string $identifier, string $token, $video): array {
+        $parts = [
+                'summary' => '',
+                'chat' => '',
+                'script' => '',
+        ];
+
         if (is_array($video)) {
             $video = (object) $video;
         }
@@ -326,35 +340,36 @@ class stream_video {
             $video = $rows[0] ?? $video;
         }
         if (!is_object($video)) {
-            return '';
+            return $parts;
         }
 
         $hasSummary = !empty($video->has_topic_summary);
         $hasChat = !empty($video->has_ai_chat);
         if (!$hasSummary && !$hasChat) {
-            return '';
+            return $parts;
         }
 
         $safeid = preg_replace('/[^A-Za-z0-9_-]/', '', $identifier);
         $base = $endpoint . '/embed/' . rawurlencode($identifier) . '?token=' . urlencode($token);
-        $html = '<div class="stream-ai-tools">';
 
         if ($hasSummary) {
             $panelid = 'stream-summary-' . $safeid;
             $summaryurl = $base . '&companion=summary';
-            $html .= '<button type="button" class="btn btn-secondary stream-summary-button" aria-expanded="false" aria-controls="' .
+            $parts['summary'] = '<div class="stream-ai-tools stream-ai-summary">' .
+                    '<button type="button" class="btn btn-secondary stream-summary-button" aria-expanded="false" aria-controls="' .
                     $panelid . '">' .
                     htmlspecialchars(get_string('topicsummarybutton', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
-                    '</button>';
-            $html .= '<div id="' . $panelid . '" class="stream-summary-panel mt-2" hidden>' .
+                    '</button>' .
+                    '<div id="' . $panelid . '" class="stream-summary-panel mt-2" hidden>' .
                     '<iframe class="stream-summary-frame" title="' .
                     htmlspecialchars(get_string('summaryframetitle', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
-                    '" data-src="' . htmlspecialchars($summaryurl, ENT_QUOTES, 'UTF-8') . '"></iframe></div>';
+                    '" data-src="' . htmlspecialchars($summaryurl, ENT_QUOTES, 'UTF-8') . '"></iframe></div>' .
+                    '</div>';
         }
 
         if ($hasChat) {
             $chaturl = $base . '&companion=chat';
-            $html .= '<section class="stream-ai-chat" aria-label="' .
+            $parts['chat'] = '<section class="stream-ai-chat" aria-label="' .
                     htmlspecialchars(get_string('aichatheading', 'mod_stream'), ENT_QUOTES, 'UTF-8') . '">' .
                     '<h3 class="h5 stream-ai-chat-heading">' .
                     htmlspecialchars(get_string('aichatheading', 'mod_stream'), ENT_QUOTES, 'UTF-8') .
@@ -364,7 +379,7 @@ class stream_video {
                     '" src="' . htmlspecialchars($chaturl, ENT_QUOTES, 'UTF-8') . '"></iframe></section>';
         }
 
-        $html .= '<script>
+        $parts['script'] = '<script>
 (function () {
     if (window.streamAiToolsBound) {
         return;
@@ -405,8 +420,8 @@ class stream_video {
     });
 })();
 </script>';
-        $html .= '</div>';
-        return $html;
+
+        return $parts;
     }
 
     /**
