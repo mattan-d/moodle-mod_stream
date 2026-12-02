@@ -37,7 +37,7 @@ The Stream activity lets you show course videos from the Stream platform directl
 1. **Add a new Stream activity**  
    - In a Moodle course, turn editing on.  
    - Click **“Add an activity or resource”**.  
-   - Choose **“STREAM”** from the list and click **Add**.
+   - Choose **“Stream Video”** from the list and click **Add**.
 
 2. **Basic settings**  
    - Enter a **Title** (for example, “Lecture Videos” or “Unit 1 – Video Lessons”).  
