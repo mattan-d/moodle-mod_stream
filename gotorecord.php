@@ -46,7 +46,7 @@ $payload = [
         'username' => (string) $user->username,
 ];
 
-$curl = new \curl();
+$curl = new \curl(['ignoresecurity' => true]);
 $response = $curl->post(
         $endpoint . '/webservice/api/v4',
         $payload,

@@ -140,7 +140,8 @@ if ($videoid !== '') {
 $raw = \mod_stream\stream_video::call($post, true);
 $debug = \mod_stream\stream_video::$lastdebug ?? [];
 
-$rawok = is_string($raw) && $raw !== '';
+$rawok = is_string($raw) && $raw !== '' && json_decode($raw) !== null;
+$blocked = is_string($raw) && (stripos($raw, 'blocked') !== false || strpos($raw, 'חסום') !== false);
 $section(
         '2) Raw Stream API call',
         $pre([
@@ -159,6 +160,12 @@ $section(
         ]),
         $rawok ? 'success' : 'danger'
 );
+if ($blocked) {
+    echo $OUTPUT->notification(
+            'Moodle cURL security blocked the Stream URL. Local Stream hosts (127.0.0.1 / localhost) must be reachable from the plugin.',
+            'notifyproblem'
+    );
+}
 
 echo $OUTPUT->heading('2b) Raw response body', 4);
 echo $pre(is_string($raw) ? $raw : var_export($raw, true));

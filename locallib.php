@@ -476,7 +476,9 @@ class stream_video {
                 'CURLOPT_TIMEOUT' => 30,
         ];
 
-        $curl = new \curl();
+        // Stream is often on a private/local host (e.g. https://dev.video → 127.0.0.1).
+        // Moodle blocks those by default, which made the picker look empty.
+        $curl = new \curl(['ignoresecurity' => true]);
         $output = $curl->post($url, $data, $options);
 
         if ($withdebug) {
