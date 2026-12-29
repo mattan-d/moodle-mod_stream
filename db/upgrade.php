@@ -192,5 +192,16 @@ function xmldb_stream_upgrade($oldversion) {
         upgrade_mod_savepoint(true, 2026110500, 'stream');
     }
 
+    if ($oldversion < 2026123001) {
+        $table = new xmldb_table('stream');
+        $field = new xmldb_field('video_texts', XMLDB_TYPE_TEXT, null, null, null, null, null, 'video_names');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        upgrade_mod_savepoint(true, 2026123001, 'stream');
+    }
+
     return true;
 }

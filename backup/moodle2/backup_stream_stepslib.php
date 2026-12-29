@@ -41,9 +41,13 @@ class backup_stream_activity_structure_step extends backup_activity_structure_st
     protected function define_structure() {
 
         $stream = new backup_nested_element('stream', ['id'],
-                ['course', 'name', 'identifier', 'intro', 'introformat']);
+                ['course', 'name', 'identifier', 'video_order', 'video_names', 'video_texts',
+                    'collection_mode', 'includeaudio', 'audioonly', 'autoplaynext',
+                    'timeopen', 'timeclose', 'intro', 'introformat', 'grade',
+                    'timecreated', 'timemodified']);
         $stream->set_source_table('stream', ['id' => backup::VAR_ACTIVITYID]);
         $stream->annotate_files('mod_stream', 'intro', null);
+        $stream->annotate_files('mod_stream', 'videotext', null);
 
         return $this->prepare_activity_structure($stream);
     }

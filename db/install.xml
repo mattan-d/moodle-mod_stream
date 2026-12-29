@@ -12,6 +12,7 @@
                 <FIELD NAME="video_order" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON array storing the order of video identifiers"/>
                 <!-- Added video_names field to store custom names for videos -->
                 <FIELD NAME="video_names" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON object mapping video IDs to custom names"/>
+                <FIELD NAME="video_texts" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON object mapping video IDs to rich text content"/>
                 <FIELD NAME="collection_mode" TYPE="int" LENGTH="1" NOTNULL="true" UNSIGNED="true" DEFAULT="0" SEQUENCE="false" COMMENT="Enable automatic video collection mode"/>
                 <!-- Added includeaudio field to control audio in player -->
                 <FIELD NAME="includeaudio" TYPE="int" LENGTH="1" NOTNULL="true" UNSIGNED="true" DEFAULT="0" SEQUENCE="false" COMMENT="Include audio in video player"/>

@@ -21,13 +21,14 @@
  * @copyright  2024 mattandor <mattan@centricapp.co.il>
  * @license     https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'core/url'], (
+define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'core/url', 'editor_tiny/editor'], (
     $,
     jqui,
     ajax,
     notification,
     str,
     url,
+    Tiny,
 ) => ({
   normalizeId: function(id) {
     if (id === null || typeof id === 'undefined') {
@@ -169,6 +170,15 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
     this.selectedIds = this.normalizeIdList(($('input[name=identifier]').val() || '').split(','));
     this.videoOrder = [];
     this.videoNames = {};
+    this.videoTexts = config.videotexts || {};
+    this.editorContextId = config.contextid || 0;
+    this.editorMaxBytes = config.maxbytes || 0;
+    this.editorName = config.editor || 'tiny';
+    this.editorFilepicker = config.filepicker || {};
+    this.attoModules = (config.atto && config.atto.modules) ? config.atto.modules : ['moodle-editor_atto-editor'];
+    this.attoConfigTemplate = (config.atto && config.atto.config) ? config.atto.config : null;
+    this.videoTextEditors = {};
+    this.videoTextContainerPending = false;
     this.allVideos = [];
     this.selectedVideoCache = (config.initialvideos || []).slice();
     this.cacheInitialVideos(config.initialvideos || []);
@@ -216,6 +226,7 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
           self.videoOrder.splice(orderIndex, 1);
         }
         delete self.videoNames[itemid];
+        self.removeVideoTextEditor(itemid);
       } else {
         self.selectedIds.push(itemid);
         $(this).find('.item').addClass('selected');
@@ -233,6 +244,7 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
       $('input[name=video_names]').val(JSON.stringify(self.videoNames));
       self.syncVideoOrderWithSelection();
       self.updatePlaylistOrder();
+      self.updateVideoTextEditors();
     });
 
     $('body').on('click', '#stream-load #stream-sort .btn', function(e) {
@@ -249,6 +261,10 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
 
     $('#stream-title-search').keyup(() => {
       self.load();
+    });
+
+    $('form.mform').on('submit.streamvideotexts', function() {
+      self.syncVideoTextsFromEditors();
     });
 
     this.load();
@@ -287,6 +303,7 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
   },
 
   initSortablePlaylist: function() {
+    var self = this;
     // Create playlist container if it doesn't exist
     if ($('#playlist-container').length === 0) {
       // Get localized strings first
@@ -305,11 +322,13 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
             '</div>';
 
         $('#stream-load').after(containerHtml);
+        self.ensureVideoTextContainer();
 
         // Initialize sortable after container is created
         this.initializeSortable();
         this.updatePlaylistOrder();
-      }).catch((error) => {
+        this.updateVideoTextEditors();
+      }).catch(() => {
         // Fallback to English if string loading fails
         var containerHtml =
             '<div id="playlist-container">' +
@@ -318,15 +337,18 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
             '</div>';
 
         $('#stream-load').after(containerHtml);
+        self.ensureVideoTextContainer();
 
         // Initialize sortable after container is created
         this.initializeSortable();
         this.updatePlaylistOrder();
+        this.updateVideoTextEditors();
       });
     } else {
       // Container already exists, just initialize sortable
       this.initializeSortable();
       this.updatePlaylistOrder();
+      this.updateVideoTextEditors();
     }
   },
 
@@ -336,7 +358,7 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
       if ($('#sortable-playlist').length > 0) {
         try {
           $('#sortable-playlist').sortable({
-            update: (event, ui) => {
+            update: () => {
               this.updateVideoOrderFromPlaylist();
             },
             placeholder: 'ui-state-highlight list-group-item',
@@ -345,7 +367,6 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
             opacity: 0.8,
           });
         } catch (e) {
-          console.warn('jQuery UI sortable not available, using fallback drag implementation');
           this.initFallbackDragDrop();
         }
       }
@@ -364,7 +385,7 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
       e.originalEvent.dataTransfer.setData('text/html', this.outerHTML);
     });
 
-    $(document).on('dragend', '.playlist-item', function(e) {
+    $(document).on('dragend', '.playlist-item', function() {
       $(this).removeClass('dragging');
       draggedElement = null;
     });
@@ -482,6 +503,8 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
     } else {
       $('#playlist-container').hide();
     }
+
+    this.updateVideoTextEditors();
   },
 
   updateVideoOrderFromPlaylist: function() {
@@ -511,8 +534,256 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
       $('input[name=video_names]').val(JSON.stringify(self.videoNames));
       self.syncVideoOrderWithSelection();
       $('#upload_stream').hide();
+      self.updateVideoTextEditors();
       self.load();
     }
+  },
+
+  insertVideoTextContainer: function(title, description) {
+    if ($('#stream-video-texts').length) {
+      this.videoTextContainerPending = false;
+      return;
+    }
+    var html =
+        '<div id="stream-video-texts" class="stream-video-texts">' +
+        '<h4>' + title + '</h4>' +
+        (description ? '<p class="text-muted">' + description + '</p>' : '') +
+        '<div id="stream-video-text-editors"></div>' +
+        '</div>';
+    if ($('#playlist-container').length) {
+      $('#playlist-container').after(html);
+    } else {
+      $('#stream-load').after(html);
+    }
+    this.videoTextContainerPending = false;
+    this.updateVideoTextEditors();
+  },
+
+  ensureVideoTextContainer: function() {
+    if ($('#stream-video-texts').length || this.videoTextContainerPending) {
+      return;
+    }
+    var self = this;
+    this.videoTextContainerPending = true;
+    str.get_strings([
+      {key: 'videotexts', component: 'mod_stream'},
+      {key: 'videotexts_desc', component: 'mod_stream'},
+    ]).then(function(strings) {
+      self.insertVideoTextContainer(strings[0], strings[1]);
+    }).catch(function() {
+      self.insertVideoTextContainer('Video texts', '');
+    });
+  },
+
+  getVideoTextEntry: function(videoId) {
+    var entry = this.videoTexts[videoId] || {};
+    if (typeof entry === 'string') {
+      return {text: entry, format: 1, itemid: 0};
+    }
+    return {
+      text: entry.text || '',
+      format: entry.format || 1,
+      itemid: entry.itemid || 0,
+    };
+  },
+
+  ensureDraftItemId: function(videoId) {
+    var self = this;
+    var entry = this.getVideoTextEntry(videoId);
+    if (entry.itemid) {
+      return $.Deferred().resolve(entry.itemid).promise();
+    }
+    return ajax.call([{
+      methodname: 'core_files_get_unused_draft_itemid',
+      args: {},
+    }])[0].then(function(itemid) {
+      entry.itemid = itemid;
+      entry.text = entry.text || '';
+      self.videoTexts[videoId] = entry;
+      return itemid;
+    });
+  },
+
+  cloneEditorConfig: function(config) {
+    return JSON.parse(JSON.stringify(config || {}));
+  },
+
+  applyDraftItemId: function(value, itemid) {
+    var self = this;
+    if (!value || typeof value !== 'object') {
+      return;
+    }
+    if (Object.prototype.hasOwnProperty.call(value, 'itemid')) {
+      value.itemid = itemid;
+    }
+    Object.keys(value).forEach(function(key) {
+      self.applyDraftItemId(value[key], itemid);
+    });
+  },
+
+  initTinyVideoTextEditor: function(videoId, textarea, itemid) {
+    var self = this;
+    var filepicker = this.cloneEditorConfig(this.editorFilepicker);
+    this.applyDraftItemId(filepicker, itemid);
+    var options = {
+      context: self.editorContextId,
+      draftitemid: itemid,
+      filepicker: filepicker,
+    };
+    return Tiny.setupForTarget(textarea, options).then(function(editor) {
+      self.videoTextEditors[videoId] = editor;
+      return editor;
+    });
+  },
+
+  initAttoVideoTextEditor: function(videoId, textarea, itemid) {
+    var self = this;
+    return new Promise(function(resolve, reject) {
+      if (!self.attoConfigTemplate) {
+        reject(new Error('Atto editor configuration is missing'));
+        return;
+      }
+      var config = self.cloneEditorConfig(self.attoConfigTemplate);
+      config.elementid = textarea.id;
+      self.applyDraftItemId(config, itemid);
+      var startAtto = function() {
+        if (!window.Y || !window.Y.M || !window.Y.M.editor_atto || !window.Y.M.editor_atto.Editor) {
+          reject(new Error('Atto editor is unavailable'));
+          return;
+        }
+        var editor = window.Y.M.editor_atto.Editor.init(config);
+        $('#stream-video-text-' + videoId).addClass('stream-video-text-card');
+        self.videoTextEditors[videoId] = editor;
+        resolve(editor);
+      };
+      if (window.Y && typeof window.Y.use === 'function') {
+        window.Y.use.apply(window.Y, self.attoModules.concat([startAtto]));
+      } else {
+        startAtto();
+      }
+    });
+  },
+
+  initVideoTextEditor: function(videoId, textarea) {
+    var self = this;
+    if (!textarea || this.videoTextEditors[videoId]) {
+      return;
+    }
+    this.videoTextEditors[videoId] = true;
+    this.ensureDraftItemId(videoId).then(function(itemid) {
+      if (self.editorName === 'atto') {
+        return self.initAttoVideoTextEditor(videoId, textarea, itemid);
+      }
+      if (self.editorName === 'tiny') {
+        return self.initTinyVideoTextEditor(videoId, textarea, itemid);
+      }
+      return null;
+    }).catch(function() {
+      delete self.videoTextEditors[videoId];
+    });
+  },
+
+  removeVideoTextEditor: function(videoId) {
+    var editor = this.videoTextEditors[videoId];
+    if (editor && typeof editor.remove === 'function') {
+      editor.remove();
+    } else if (editor && typeof editor.destroy === 'function') {
+      editor.destroy();
+    }
+    delete this.videoTextEditors[videoId];
+    delete this.videoTexts[videoId];
+    $('#stream-video-text-' + videoId).remove();
+  },
+
+  updateVideoTextEditors: function() {
+    var self = this;
+    this.ensureVideoTextContainer();
+    var container = $('#stream-video-text-editors');
+    if (!container.length) {
+      return;
+    }
+
+    var displayOrder = this.normalizeIdList(this.videoOrder);
+    this.selectedIds.forEach(function(id) {
+      if (displayOrder.indexOf(id) === -1) {
+        displayOrder.push(id);
+      }
+    });
+
+    Object.keys(this.videoTextEditors).forEach(function(videoId) {
+      if (self.selectedIds.indexOf(videoId) === -1) {
+        self.removeVideoTextEditor(videoId);
+      }
+    });
+    container.children('[id^="stream-video-text-"]').each(function() {
+      var videoId = self.normalizeId($(this).data('video-id'));
+      if (self.selectedIds.indexOf(videoId) === -1) {
+        self.removeVideoTextEditor(videoId);
+      }
+    });
+
+    displayOrder.forEach(function(videoId) {
+      if (self.selectedIds.indexOf(videoId) === -1) {
+        return;
+      }
+      var card = $('#stream-video-text-' + videoId);
+      var title = self.getDisplayName(videoId);
+      if (!card.length) {
+        var entry = self.getVideoTextEntry(videoId);
+        var editorId = 'id_stream_videotext_' + videoId;
+        card = $(
+            '<div class="stream-video-text-card" id="stream-video-text-' + videoId + '" data-video-id="' + videoId + '">' +
+            '<label class="stream-video-text-label" for="' + editorId + '"></label>' +
+            '<textarea class="form-control stream-video-text-editor" id="' + editorId + '" rows="8"></textarea>' +
+            '</div>'
+        );
+        card.find('textarea').val(entry.text || '');
+        container.append(card);
+        self.initVideoTextEditor(videoId, card.find('textarea').get(0));
+      }
+      card.find('.stream-video-text-label').text(title);
+      container.append(card);
+    });
+
+    if (this.selectedIds.length > 0) {
+      $('#stream-video-texts').show();
+    } else {
+      $('#stream-video-texts').hide();
+    }
+  },
+
+  syncVideoTextsFromEditors: function() {
+    var self = this;
+    var payload = {};
+    this.selectedIds.forEach(function(videoId) {
+      var entry = self.getVideoTextEntry(videoId);
+      var editor = self.videoTextEditors[videoId];
+      var textarea = document.getElementById('id_stream_videotext_' + videoId);
+      var card = document.getElementById('stream-video-text-' + videoId);
+      var attoContent = card ? card.querySelector('.editor_atto_content') : null;
+      if (editor && typeof editor.save === 'function') {
+        editor.save();
+      }
+      if (editor && typeof editor.updateOriginal === 'function') {
+        editor.updateOriginal();
+      }
+      if (editor && typeof editor.getContent === 'function') {
+        entry.text = editor.getContent();
+      } else if (editor && typeof editor.getCleanHTML === 'function') {
+        entry.text = editor.getCleanHTML();
+      } else if (attoContent) {
+        entry.text = attoContent.innerHTML;
+      } else if (textarea) {
+        entry.text = textarea.value;
+      }
+      payload[videoId] = {
+        text: entry.text || '',
+        format: 1,
+        itemid: entry.itemid || 0,
+      };
+    });
+    this.videoTexts = payload;
+    $('input[name=video_texts]').val(JSON.stringify(payload));
   },
 
   load: function() {
@@ -737,4 +1008,4 @@ define(['jquery', 'jqueryui', 'core/ajax', 'core/notification', 'core/str', 'cor
   renderCurrentPage: function() {
     this.renderVideosFromList(this.allVideos || []);
   },
-}))
+}));

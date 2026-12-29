@@ -56,4 +56,22 @@
     <div class="stream-main-video">
         {{{initial_player}}}
     </div>
+    {{^show_playlist}}
+        {{#has_current_video_text}}
+        <div class="stream-current-video-text">{{{current_video_text}}}</div>
+        {{/has_current_video_text}}
+        {{^has_current_video_text}}
+        <div class="stream-current-video-text" hidden></div>
+        {{/has_current_video_text}}
+    {{/show_playlist}}
+    {{#show_playlist}}
+    <div class="stream-current-video-text" {{^has_current_video_text}}hidden{{/has_current_video_text}}>{{{current_video_text}}}</div>
+    <div class="stream-video-text-sources" hidden>
+        {{#videos}}
+        {{#hasvideotext}}
+        <div class="stream-video-text-source" data-identifier="{{id}}">{{{videotext}}}</div>
+        {{/hasvideotext}}
+        {{/videos}}
+    </div>
+    {{/show_playlist}}
 </div>

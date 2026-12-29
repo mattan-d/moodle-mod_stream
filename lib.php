@@ -88,6 +88,9 @@ function stream_add_instance(stdClass $stream, $mform = null) {
 
     $stream->id = $DB->insert_record('stream', $stream);
 
+    stream_save_video_texts($stream);
+    $DB->set_field('stream', 'video_texts', $stream->video_texts, ['id' => $stream->id]);
+
     stream_grade_item_update($stream);
 
     return $stream->id;
@@ -132,6 +135,8 @@ function stream_update_instance(stdClass $stream, $mform = null) {
     if (!isset($stream->identifier) || trim((string) $stream->identifier) === '') {
         $stream->identifier = !empty($stream->collection_mode) ? 'auto_collection' : 'external';
     }
+
+    stream_save_video_texts($stream);
 
     $result = $DB->update_record('stream', $stream);
 
@@ -557,4 +562,402 @@ function stream_grade_item_update($stream, $grades = null, $delete = false) {
   }
 
   return grade_update('mod/stream', $stream->course, 'mod', 'stream', $stream->id, 0, $grades, $item);
+}
+
+/**
+ * Decode stored per-video texts.
+ *
+ * @param string|null $raw
+ * @return array
+ */
+function stream_decode_video_texts($raw) {
+    if ($raw === null || $raw === '') {
+        return [];
+    }
+    $decoded = json_decode((string) $raw, true);
+    return is_array($decoded) ? $decoded : [];
+}
+
+/**
+ * Stable file item id for a Stream video identifier.
+ *
+ * @param string|int $videoid
+ * @return int
+ */
+function stream_video_text_itemid($videoid) {
+    return (int) (sprintf('%u', crc32((string) $videoid)) & 0x7fffffff);
+}
+
+/**
+ * Resolve the module context for a Stream instance being saved.
+ *
+ * @param stdClass $stream
+ * @return context_module|context_course
+ */
+function stream_get_save_context(stdClass $stream) {
+    if (!empty($stream->coursemodule)) {
+        return context_module::instance((int) $stream->coursemodule);
+    }
+    if (!empty($stream->id)) {
+        $cm = get_coursemodule_from_instance('stream', $stream->id, $stream->course ?? 0, false, IGNORE_MISSING);
+        if ($cm) {
+            return context_module::instance($cm->id);
+        }
+    }
+    return context_course::instance((int) $stream->course);
+}
+
+/**
+ * Prepare draft editors for the currently selected videos.
+ *
+ * @param string|null $raw
+ * @param context $context
+ * @param string[] $videoids
+ * @return array
+ */
+function stream_prepare_video_texts_for_form($raw, $context, array $videoids) {
+    global $CFG;
+    require_once($CFG->libdir . '/filelib.php');
+
+    $stored = stream_decode_video_texts($raw);
+    $prepared = [];
+    foreach ($videoids as $videoid) {
+        $videoid = (string) $videoid;
+        $draftitemid = null;
+        $text = '';
+        if (!empty($stored[$videoid]['text'])) {
+            $text = (string) $stored[$videoid]['text'];
+        } else if (!empty($stored[$videoid]) && is_string($stored[$videoid])) {
+            $text = $stored[$videoid];
+        }
+        if ($context) {
+            $text = file_prepare_draft_area(
+                $draftitemid,
+                $context->id,
+                'mod_stream',
+                'videotext',
+                stream_video_text_itemid($videoid),
+                ['subdirs' => true],
+                $text
+            );
+        }
+        $prepared[$videoid] = [
+            'text' => $text,
+            'format' => FORMAT_HTML,
+            'itemid' => $draftitemid,
+        ];
+    }
+    return $prepared;
+}
+
+/**
+ * Persist per-video editor content and embedded files.
+ *
+ * @param stdClass $stream
+ * @return void
+ */
+function stream_save_video_texts(stdClass $stream) {
+    global $CFG;
+    require_once($CFG->libdir . '/filelib.php');
+
+    $selected = stream_parse_identifiers($stream->identifier ?? '');
+    $incoming = stream_decode_video_texts($stream->video_texts ?? '');
+    $saved = [];
+
+    if (empty($selected)) {
+        $stream->video_texts = '{}';
+        return;
+    }
+
+    $context = stream_get_save_context($stream);
+    foreach ($selected as $videoid) {
+        $entry = $incoming[$videoid] ?? [];
+        if (is_string($entry)) {
+            $entry = ['text' => $entry, 'itemid' => 0];
+        }
+        $text = (string) ($entry['text'] ?? '');
+        $draftid = (int) ($entry['itemid'] ?? 0);
+        if ($draftid > 0) {
+            $text = file_save_draft_area_files(
+                $draftid,
+                $context->id,
+                'mod_stream',
+                'videotext',
+                stream_video_text_itemid($videoid),
+                ['subdirs' => true],
+                $text
+            );
+        }
+        if (trim(html_to_text($text, 0, false)) === '' && trim(strip_tags($text, '<img><video><audio><iframe>')) === '') {
+            continue;
+        }
+        $saved[$videoid] = [
+            'text' => $text,
+            'format' => FORMAT_HTML,
+        ];
+    }
+
+    $stream->video_texts = json_encode($saved, JSON_UNESCAPED_UNICODE);
+}
+
+/**
+ * Format a saved video text for display.
+ *
+ * @param stdClass $stream
+ * @param string|int $videoid
+ * @param context $context
+ * @return string
+ */
+function stream_format_video_text($stream, $videoid, $context) {
+    global $CFG;
+    require_once($CFG->libdir . '/filelib.php');
+
+    $texts = stream_decode_video_texts($stream->video_texts ?? '');
+    $videoid = (string) $videoid;
+    if (empty($texts[$videoid])) {
+        return '';
+    }
+    $entry = $texts[$videoid];
+    $text = is_array($entry) ? (string) ($entry['text'] ?? '') : (string) $entry;
+    if (trim($text) === '') {
+        return '';
+    }
+    $format = is_array($entry) ? (int) ($entry['format'] ?? FORMAT_HTML) : FORMAT_HTML;
+    $text = file_rewrite_pluginfile_urls(
+        $text,
+        'pluginfile.php',
+        $context->id,
+        'mod_stream',
+        'videotext',
+        stream_video_text_itemid($videoid)
+    );
+    return format_text($text, $format, ['context' => $context]);
+}
+
+/**
+ * Serve embedded files from per-video texts.
+ *
+ * @param stdClass $course
+ * @param stdClass $cm
+ * @param context $context
+ * @param string $filearea
+ * @param array $args
+ * @param bool $forcedownload
+ * @param array $options
+ * @return bool
+ */
+function stream_pluginfile($course, $cm, $context, $filearea, $args, $forcedownload, array $options = []) {
+    if ($context->contextlevel != CONTEXT_MODULE) {
+        return false;
+    }
+
+    require_login($course, true, $cm);
+
+    if ($filearea !== 'videotext' && $filearea !== 'intro') {
+        return false;
+    }
+
+    $itemid = (int) array_shift($args);
+    $filename = array_pop($args);
+    $filepath = $args ? '/' . implode('/', $args) . '/' : '/';
+
+    $fs = get_file_storage();
+    $file = $fs->get_file($context->id, 'mod_stream', $filearea, $itemid, $filepath, $filename);
+    if (!$file) {
+        return false;
+    }
+
+    send_stored_file($file, 0, 0, $forcedownload, $options);
+}
+
+/**
+ * Preferred HTML editor name for the current user.
+ *
+ * @return string
+ */
+function stream_get_preferred_editor_name() {
+    global $CFG;
+    require_once($CFG->libdir . '/editorlib.php');
+
+    $preferred = editors_get_preferred_editor(FORMAT_HTML);
+    foreach (editors_get_enabled() as $name => $editor) {
+        if (get_class($editor) === get_class($preferred)) {
+            return $name;
+        }
+    }
+    return 'textarea';
+}
+
+/**
+ * Filepicker options used by Moodle HTML editors.
+ *
+ * @param context $context
+ * @param int $draftitemid
+ * @param int $maxbytes
+ * @return array
+ */
+function stream_get_editor_filepicker_options($context, $draftitemid, $maxbytes) {
+    global $CFG;
+    require_once($CFG->dirroot . '/repository/lib.php');
+    require_once($CFG->libdir . '/filelib.php');
+
+    $returntypes = FILE_INTERNAL | FILE_EXTERNAL | FILE_REFERENCE | FILE_CONTROLLED_LINK;
+    $fpoptions = [];
+    if (!isloggedin() || isguestuser()) {
+        return $fpoptions;
+    }
+
+    $args = new stdClass();
+    $args->return_types = $returntypes;
+    $args->context = $context;
+    $args->env = 'filepicker';
+
+    $args->accepted_types = ['web_image'];
+    $imageoptions = initialise_filepicker($args);
+    $imageoptions->context = $context;
+    $imageoptions->client_id = uniqid();
+    $imageoptions->maxbytes = $maxbytes;
+    $imageoptions->areamaxbytes = FILE_AREA_MAX_BYTES_UNLIMITED;
+    $imageoptions->env = 'editor';
+    $imageoptions->itemid = $draftitemid;
+
+    $args->accepted_types = ['video', 'audio'];
+    $mediaoptions = initialise_filepicker($args);
+    $mediaoptions->context = $context;
+    $mediaoptions->client_id = uniqid();
+    $mediaoptions->maxbytes = $maxbytes;
+    $mediaoptions->areamaxbytes = FILE_AREA_MAX_BYTES_UNLIMITED;
+    $mediaoptions->env = 'editor';
+    $mediaoptions->itemid = $draftitemid;
+
+    $args->accepted_types = '*';
+    $linkoptions = initialise_filepicker($args);
+    $linkoptions->context = $context;
+    $linkoptions->client_id = uniqid();
+    $linkoptions->maxbytes = $maxbytes;
+    $linkoptions->areamaxbytes = FILE_AREA_MAX_BYTES_UNLIMITED;
+    $linkoptions->env = 'editor';
+    $linkoptions->itemid = $draftitemid;
+
+    $args->accepted_types = ['.vtt'];
+    $subtitleoptions = initialise_filepicker($args);
+    $subtitleoptions->context = $context;
+    $subtitleoptions->client_id = uniqid();
+    $subtitleoptions->maxbytes = $maxbytes;
+    $subtitleoptions->areamaxbytes = FILE_AREA_MAX_BYTES_UNLIMITED;
+    $subtitleoptions->env = 'editor';
+    $subtitleoptions->itemid = $draftitemid;
+
+    $fpoptions['image'] = $imageoptions;
+    $fpoptions['media'] = $mediaoptions;
+    $fpoptions['link'] = $linkoptions;
+    $fpoptions['subtitle'] = $subtitleoptions;
+
+    if (has_capability('moodle/h5p:deploy', $context)) {
+        $args->accepted_types = ['.h5p'];
+        $h5poptions = initialise_filepicker($args);
+        $h5poptions->context = $context;
+        $h5poptions->client_id = uniqid();
+        $h5poptions->maxbytes = $maxbytes;
+        $h5poptions->areamaxbytes = FILE_AREA_MAX_BYTES_UNLIMITED;
+        $h5poptions->env = 'editor';
+        $h5poptions->itemid = $draftitemid;
+        $fpoptions['h5p'] = $h5poptions;
+    }
+
+    return $fpoptions;
+}
+
+/**
+ * Queue Atto assets and return a reusable init template for per-video editors.
+ *
+ * @param context $context
+ * @param int $maxbytes
+ * @return array
+ */
+function stream_get_atto_video_editor_config($context, $maxbytes) {
+    global $CFG, $PAGE;
+    require_once($CFG->libdir . '/editorlib.php');
+    require_once($CFG->dirroot . '/repository/lib.php');
+
+    $elementid = 'id_stream_videotext_template';
+    $draftitemid = 0;
+    $fpoptions = stream_get_editor_filepicker_options($context, $draftitemid, $maxbytes);
+    $options = [
+        'context' => $context,
+        'maxbytes' => $maxbytes,
+        'areamaxbytes' => FILE_AREA_MAX_BYTES_UNLIMITED,
+        'maxfiles' => -1,
+        'subdirs' => 1,
+        'itemid' => $draftitemid,
+        'return_types' => FILE_INTERNAL | FILE_EXTERNAL | FILE_REFERENCE | FILE_CONTROLLED_LINK,
+        'enable_filemanagement' => true,
+        'autosave' => false,
+    ];
+
+    $configstr = get_config('editor_atto', 'toolbar');
+    $grouplines = explode("\n", (string) $configstr);
+    $groups = [];
+    foreach ($grouplines as $groupline) {
+        $line = explode('=', $groupline);
+        if (count($line) > 1) {
+            $group = trim(array_shift($line));
+            $plugins = array_map('trim', explode(',', array_shift($line)));
+            $groups[$group] = $plugins;
+        }
+    }
+
+    $modules = ['moodle-editor_atto-editor'];
+    $jsplugins = [];
+    foreach ($groups as $group => $plugins) {
+        $groupplugins = [];
+        foreach ($plugins as $plugin) {
+            if (!core_component::get_component_directory('atto_' . $plugin)) {
+                continue;
+            }
+            $jsplugin = [
+                'name' => $plugin,
+                'params' => [],
+            ];
+            $modules[] = 'moodle-atto_' . $plugin . '-button';
+            component_callback('atto_' . $plugin, 'strings_for_js');
+            $extra = component_callback('atto_' . $plugin, 'params_for_js', [$elementid, $options, $fpoptions]);
+            if ($extra) {
+                $jsplugin = array_merge($jsplugin, $extra);
+            }
+            $PAGE->requires->string_for_js('pluginname', 'atto_' . $plugin);
+            $groupplugins[] = $jsplugin;
+        }
+        $jsplugins[] = ['group' => $group, 'plugins' => $groupplugins];
+    }
+
+    $PAGE->requires->strings_for_js([
+        'editor_command_keycode',
+        'editor_control_keycode',
+        'plugin_title_shortcut',
+        'textrecovered',
+        'autosavefailed',
+        'autosavesucceeded',
+        'errortextrecovery',
+        'richtexteditor',
+    ], 'editor_atto');
+    $PAGE->requires->strings_for_js(['warning', 'info'], 'moodle');
+
+    $params = [
+        'elementid' => $elementid,
+        'content_css' => $PAGE->theme->editor_css_url()->out(false),
+        'contextid' => $context->id,
+        'autosaveEnabled' => false,
+        'autosaveFrequency' => get_config('editor_atto', 'autosavefrequency'),
+        'language' => current_language(),
+        'directionality' => get_string('thisdirection', 'langconfig'),
+        'filepickeroptions' => $fpoptions,
+        'plugins' => $jsplugins,
+        'pageHash' => sha1($PAGE->url . '<>streamvideotext'),
+    ];
+
+    return [
+        'modules' => array_values(array_unique($modules)),
+        'config' => $params,
+    ];
 }

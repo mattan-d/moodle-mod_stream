@@ -244,6 +244,9 @@ foreach ($videos as $video) {
         $video->original_title = $video->title;
         $video->title = $customVideoNames[$video->id];
     }
+    $video->videotext = stream_format_video_text($stream, $video->id, $context);
+    $video->hasvideotext = trim(html_to_text((string) $video->videotext, 0, false)) !== ''
+        || preg_match('/<(img|video|audio|iframe)\b/i', (string) $video->videotext);
 }
 
 // Apply custom order if available and not in collection mode
@@ -305,6 +308,8 @@ $template_data = [
 // Add current video (first video by default)
 if (!empty($videos)) {
     $template_data['current_video'] = $videos[0];
+    $template_data['current_video_text'] = $videos[0]->videotext ?? '';
+    $template_data['has_current_video_text'] = !empty($videos[0]->hasvideotext);
     // Mark first video as active
     $videos[0]->active = true;
 }

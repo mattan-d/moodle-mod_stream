@@ -79,5 +79,6 @@ class restore_stream_activity_structure_step extends restore_activity_structure_
      */
     protected function after_execute() {
         $this->add_related_files('mod_stream', 'intro', null);
+        $this->add_related_files('mod_stream', 'videotext', null);
     }
 }

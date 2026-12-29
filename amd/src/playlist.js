@@ -244,6 +244,10 @@ define(['jquery', 'core/ajax', 'core/str'], function($, ajax, str) {
 
     /**
      * Start timing after the learner clicks into the embed iframe.
+     *
+     * @param {jQuery} mainVideoContainer
+     * @param {jQuery} playlistItem
+     * @param {jQuery} container
      */
     var bindIframeEngagement = function(mainVideoContainer, playlistItem, container) {
         var iframe = mainVideoContainer.find('iframe.stream-video-iframe').first();
@@ -339,9 +343,26 @@ define(['jquery', 'core/ajax', 'core/str'], function($, ajax, str) {
     };
 
     /**
+     * Show the saved text for the selected playlist video.
+     *
+     * @param {jQuery} container
      * @param {jQuery} playlistItem
-     * @param {boolean} autoplay
      */
+    var updateVideoText = function(container, playlistItem) {
+        var textBox = container.find('.stream-current-video-text').first();
+        if (!textBox.length) {
+            return;
+        }
+        var identifier = playlistItem.attr('data-identifier');
+        var source = container.find('.stream-video-text-source[data-identifier="' + identifier + '"]').first();
+        var html = source.length ? source.html() : '';
+        if (html && String(html).trim() !== '') {
+            textBox.html(html).removeAttr('hidden');
+        } else {
+            textBox.empty().attr('hidden', 'hidden');
+        }
+    };
+
     var loadPlaylistItem = function(playlistItem, autoplay) {
         var container = playlistItem.closest('.stream-playlist-container');
         var mainVideoContainer = container.find('.stream-main-video');
@@ -393,6 +414,7 @@ define(['jquery', 'core/ajax', 'core/str'], function($, ajax, str) {
             }
         }])[0].done(function(response) {
             mainVideoContainer.html(response.html);
+            updateVideoText(container, playlistItem);
             setupPlayerTiming(mainVideoContainer, playlistItem, container, !!autoplay);
         }).fail(function() {
             mainVideoContainer.html('<div class="alert alert-danger">Failed to load video.</div>');

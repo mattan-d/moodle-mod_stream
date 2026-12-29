@@ -124,6 +124,9 @@ class mod_stream_mod_form extends moodleform_mod {
         $mform->addElement('hidden', 'video_names');
         $mform->setType('video_names', PARAM_TEXT);
 
+        $mform->addElement('hidden', 'video_texts');
+        $mform->setType('video_texts', PARAM_RAW);
+
         // Set default values for existing instances
         if (!empty($this->current->instance)) {
             $stream = $DB->get_record('stream', ['id' => $this->current->instance]);
@@ -154,6 +157,12 @@ class mod_stream_mod_form extends moodleform_mod {
                     $mform->setDefault('video_names', '{}');
                 }
 
+                if (!empty($stream->video_texts)) {
+                    $mform->setDefault('video_texts', $stream->video_texts);
+                } else {
+                    $mform->setDefault('video_texts', '{}');
+                }
+
                 $identifiers = stream_parse_identifiers($stream->identifier ?? '');
                 if (!empty($identifiers)) {
                     $selectedvideos = \mod_stream\stream_video::get_videos_by_id($identifiers);
@@ -169,12 +178,18 @@ class mod_stream_mod_form extends moodleform_mod {
                     if (!empty($initialvideos)) {
                         $jsinitargs['initialvideos'] = $initialvideos;
                     }
+                    $jsinitargs['videotexts'] = stream_prepare_video_texts_for_form(
+                        $stream->video_texts ?? '',
+                        $this->context,
+                        $identifiers
+                    );
                 }
             }
         } else {
             // For new instances, set empty defaults
             $mform->setDefault('video_order', '[]');
             $mform->setDefault('video_names', '{}');
+            $mform->setDefault('video_texts', '{}');
             $mform->setDefault('includeaudio', 0);
             $mform->setDefault('audioonly', 0);
             $mform->setDefault('autoplaynext', $autoplaynext_default);
@@ -245,6 +260,30 @@ class mod_stream_mod_form extends moodleform_mod {
         $this->standard_coursemodule_elements();
         $this->add_action_buttons();
 
+        global $CFG;
+        require_once($CFG->libdir . '/editorlib.php');
+        require_once($CFG->libdir . '/filelib.php');
+        editors_head_setup();
+
+        $maxbytes = (int) get_max_upload_file_size($CFG->maxbytes, $this->course->maxbytes ?? 0);
+        $editorname = stream_get_preferred_editor_name();
+        $jsinitargs['contextid'] = (int) $this->context->id;
+        $jsinitargs['maxbytes'] = $maxbytes;
+        $jsinitargs['editor'] = $editorname;
+        $jsinitargs['filepicker'] = stream_get_editor_filepicker_options($this->context, 0, $maxbytes);
+        if ($editorname === 'tiny' && class_exists('\\editor_tiny\\editor') && class_exists('\\editor_tiny\\manager')) {
+            \editor_tiny\editor::set_default_configuration(new \editor_tiny\manager());
+        } else if ($editorname === 'atto') {
+            $jsinitargs['atto'] = stream_get_atto_video_editor_config($this->context, $maxbytes);
+        } else if (class_exists('\\editor_tiny\\editor') && class_exists('\\editor_tiny\\manager')) {
+            // Keep Tiny available as a fallback advanced editor.
+            \editor_tiny\editor::set_default_configuration(new \editor_tiny\manager());
+            $jsinitargs['editor'] = 'tiny';
+        }
+        if (empty($jsinitargs['videotexts'])) {
+            $jsinitargs['videotexts'] = new stdClass();
+        }
+
         $PAGE->requires->js_call_amd('mod_stream/main', 'init', [$jsinitargs]);
     }
 
@@ -280,6 +319,13 @@ class mod_stream_mod_form extends moodleform_mod {
             if (json_last_error() !== JSON_ERROR_NONE) {
                 // Reset to empty object if invalid JSON
                 $data['video_names'] = '{}';
+            }
+        }
+
+        if (!empty($data['video_texts'])) {
+            $decoded = json_decode($data['video_texts'], true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $data['video_texts'] = '{}';
             }
         }
 
@@ -334,6 +380,15 @@ class mod_stream_mod_form extends moodleform_mod {
             }
         } else {
             $default_values['video_names'] = '{}';
+        }
+
+        if (isset($default_values['video_texts']) && !empty($default_values['video_texts'])) {
+            $decoded = json_decode($default_values['video_texts'], true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                $default_values['video_texts'] = '{}';
+            }
+        } else {
+            $default_values['video_texts'] = '{}';
         }
 
         // Ensure includeaudio is properly set during data preprocessing

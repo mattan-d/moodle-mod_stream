@@ -675,6 +675,46 @@
   cursor: move;
 }
 
+.stream-video-texts {
+  margin-top: 20px;
+  padding: 15px;
+  background: #f8f9fa;
+  border-radius: 6px;
+  display: none;
+}
+
+.stream-video-texts h4 {
+  margin-bottom: 8px;
+  color: #495057;
+}
+
+.stream-video-text-card,
+.stream-video-texts .editor_atto_wrap {
+  background: #fff;
+  border: 1px solid #dee2e6;
+  border-radius: 4px;
+  padding: 12px;
+  margin-bottom: 12px;
+}
+
+.stream-video-text-label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.stream-current-video-text {
+  flex: 1 1 100%;
+  width: 100%;
+  margin-top: 1rem;
+  padding: 1rem 0 0;
+}
+
+.stream-video-text-source,
+.stream-video-text-sources {
+  display: none;
+}
+
 .playlist-item.drag-over {
   border-top: 3px solid #007bff;
 }
