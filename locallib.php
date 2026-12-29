@@ -472,8 +472,10 @@ class stream_video {
                 'CURLOPT_RETURNTRANSFER' => true,
                 'CURLOPT_HTTP_VERSION' => CURL_HTTP_VERSION_1_1,
                 'CURLOPT_HTTPHEADER' => $headers,
-                'CURLOPT_CONNECTTIMEOUT' => 10,
-                'CURLOPT_TIMEOUT' => 30,
+                'CURLOPT_CONNECTTIMEOUT' => 5,
+                // Stay under MAMP FastCGI idle timeout (30s) so a failed Stream
+                // call returns a Moodle error instead of an Apache 500.
+                'CURLOPT_TIMEOUT' => 15,
         ];
 
         // Stream is often on a private/local host (e.g. https://dev.video → 127.0.0.1).

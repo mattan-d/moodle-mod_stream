@@ -52,8 +52,8 @@ $response = $curl->post(
         $payload,
         [
                 'CURLOPT_RETURNTRANSFER' => true,
-                'CURLOPT_CONNECTTIMEOUT' => 10,
-                'CURLOPT_TIMEOUT' => 30,
+                'CURLOPT_CONNECTTIMEOUT' => 5,
+                'CURLOPT_TIMEOUT' => 15,
                 'CURLOPT_HTTPHEADER' => [
                         'Authorization: Bearer ' . $accountid,
                         'Accept: application/json',

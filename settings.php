@@ -46,7 +46,14 @@ if ($ADMIN->fulltree) {
     $conn = stream_get_connection_config();
     $fromlocal = ($conn->source === 'local_stream');
 
-    if (!empty($conn->accountid)) {
+    // admin/search.php and other admin pages load every plugin settings file.
+    // A live Stream HTTP call here deadlocks local MAMP (one PHP worker) and
+    // makes /admin/search.php hang until FastCGI returns 500.
+    $script = (string) ($_SERVER['SCRIPT_NAME'] ?? '');
+    $onstreamsettings = (substr($script, -19) === '/admin/settings.php'
+            && optional_param('section', '', PARAM_ALPHANUMEXT) === 'modsettingstream');
+
+    if ($onstreamsettings && !empty($conn->accountid)) {
         $helper = new \mod_stream\stream_video();
         $check = json_decode($helper->call(['connection' => true]));
         if (isset($check->status) && $check->status == 'failed') {
