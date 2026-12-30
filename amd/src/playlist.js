@@ -343,6 +343,27 @@ define(['jquery', 'core/ajax', 'core/str', 'core/modal', 'core/notification'], f
     };
 
     /**
+     * Create a modal on every supported Moodle version.
+     *
+     * Modal.create() was added in Moodle 4.3. Older versions only have core/modal_factory, which is
+     * loaded on demand because it is deprecated and will be removed from newer versions.
+     *
+     * @param {Object} config
+     * @return {Promise}
+     */
+    var createModal = function(config) {
+        if (typeof Modal.create === 'function') {
+            return Modal.create(config);
+        }
+
+        return new Promise(function(resolve, reject) {
+            require(['core/modal_factory'], function(ModalFactory) {
+                ModalFactory.create(config).then(resolve).catch(reject);
+            }, reject);
+        });
+    };
+
+    /**
      * Open the saved content of a video in a modal.
      *
      * @param {HTMLElement} button
@@ -357,14 +378,18 @@ define(['jquery', 'core/ajax', 'core/str', 'core/modal', 'core/notification'], f
             return Promise.resolve();
         }
 
-        return Modal.create({
+        return createModal({
             // The modal title is rendered as HTML, so escape the plain-text video name.
             title: $('<div>').text(button.getAttribute('data-title') || '').html(),
             body: '<div class="stream-video-info-content">' + source.innerHTML + '</div>',
             large: true,
-            show: true,
-            removeOnClose: true,
-            returnElement: button
+            removeOnClose: true
+        }).then(function(modal) {
+            if (typeof modal.setReturnElement === 'function') {
+                modal.setReturnElement(button);
+            }
+            modal.show();
+            return modal;
         }).catch(Notification.exception);
     };
 
