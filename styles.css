@@ -758,6 +758,10 @@
   color: #fff;
 }
 
+.centricapp-darkmode .stream-video-info-modal .modal-header {
+  border-color: #3a4250;
+}
+
 .centricapp-darkmode .stream-video-info-modal .modal-header .close,
 .centricapp-darkmode .stream-video-info-modal .modal-header .btn-close {
   color: #e8eaed;
