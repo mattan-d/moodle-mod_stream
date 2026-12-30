@@ -728,3 +728,111 @@
 .playlist-item.drag-over {
   border-top: 3px solid #007bff;
 }
+
+/* Dark mode. The theme sets .centricapp-darkmode on html and body and repaints the generic
+   components with !important, so only the colours owned by this plugin are handled here. */
+.centricapp-darkmode .playlist-item.list-group-item:hover {
+  background-color: #262c36 !important;
+}
+
+.centricapp-darkmode .playlist-item.list-group-item.active {
+  background-color: #22344f !important;
+  border-color: #9ec1ff !important;
+  color: #fff !important;
+}
+
+.centricapp-darkmode .playlist-item .playlist-item-duration,
+.centricapp-darkmode .playlist-item .drag-handle {
+  color: #aeb6c2;
+}
+
+.centricapp-darkmode .btn.stream-video-info-button,
+.centricapp-darkmode .stream-video-info-content a:not(.btn) {
+  color: #9ec1ff;
+}
+
+.centricapp-darkmode .btn.stream-video-info-button:hover,
+.centricapp-darkmode .btn.stream-video-info-button:focus,
+.centricapp-darkmode .stream-video-info-content a:not(.btn):hover,
+.centricapp-darkmode .stream-video-info-content a:not(.btn):focus {
+  color: #fff;
+}
+
+.centricapp-darkmode .stream-video-info-modal .modal-header .close,
+.centricapp-darkmode .stream-video-info-modal .modal-header .btn-close {
+  color: #e8eaed;
+  text-shadow: none;
+  opacity: 1;
+}
+
+.centricapp-darkmode .loading-overlay {
+  background: rgba(18, 20, 24, 0.7);
+}
+
+.centricapp-darkmode .stream-summary-frame {
+  border-color: #3a4250;
+}
+
+.centricapp-darkmode #stream-load,
+.centricapp-darkmode #playlist-container,
+.centricapp-darkmode .stream-video-texts {
+  background: #262c36;
+}
+
+.centricapp-darkmode #stream-load #stream-elements .list-item-grid .item .title {
+  color: #e8eaed;
+}
+
+.centricapp-darkmode #stream-load #stream-elements .list-item-grid .item .details,
+.centricapp-darkmode #stream-load #stream-elements .list-item-grid .item .details .bubble {
+  color: #aeb6c2;
+}
+
+.centricapp-darkmode #stream-load #stream-elements .list-item-grid .item:hover {
+  background-color: rgba(255, 255, 255, 0.06);
+}
+
+.centricapp-darkmode #stream-load #stream-elements .list-item-grid .item.selected,
+.centricapp-darkmode #stream-load #stream-elements .list-item-grid .item.selected:hover {
+  background-color: #2c4a7c;
+}
+
+.centricapp-darkmode #stream-load #stream-elements .list-item-grid .item.selected .title,
+.centricapp-darkmode #stream-load #stream-elements .list-item-grid .item.selected .details,
+.centricapp-darkmode #stream-load #stream-elements .list-item-grid .item.selected .details .bubble {
+  color: #fff;
+}
+
+.centricapp-darkmode #stream-load #stream-pagination .text-muted {
+  color: #aeb6c2 !important;
+}
+
+.centricapp-darkmode #stream-load #stream-pagination .page-item.active .page-link {
+  background-color: #2c4a7c !important;
+  border-color: #9ec1ff !important;
+}
+
+.centricapp-darkmode .ui-state-highlight {
+  background: #22344f;
+  border-color: #9ec1ff;
+}
+
+.centricapp-darkmode .stream-video-text-card,
+.centricapp-darkmode .stream-video-texts .editor_atto_wrap {
+  background: #1c2128;
+  border-color: #3a4250;
+}
+
+.centricapp-darkmode .stream-video-texts .editor_atto_toolbar,
+.centricapp-darkmode .stream-video-texts .editor_atto_toolbar .atto_group,
+.centricapp-darkmode .stream-video-texts .editor_atto_toolbar button {
+  background: #262c36;
+  border-color: #3a4250;
+  color: #e8eaed;
+}
+
+.centricapp-darkmode .stream-video-texts .editor_atto_toolbar button:hover,
+.centricapp-darkmode .stream-video-texts .editor_atto_toolbar button:focus,
+.centricapp-darkmode .stream-video-texts .editor_atto_toolbar button.highlight {
+  background: #3a4250;
+}

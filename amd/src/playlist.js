@@ -385,6 +385,7 @@ define(['jquery', 'core/ajax', 'core/str', 'core/modal', 'core/notification'], f
             large: true,
             removeOnClose: true
         }).then(function(modal) {
+            modal.getRoot().addClass('stream-video-info-modal');
             if (typeof modal.setReturnElement === 'function') {
                 modal.setReturnElement(button);
             }
