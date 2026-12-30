@@ -703,16 +703,26 @@
   margin-bottom: 8px;
 }
 
-.stream-current-video-text {
-  flex: 1 1 100%;
-  width: 100%;
-  margin-top: 1rem;
-  padding: 1rem 0 0;
+.stream-video-info-button.btn-sm {
+  padding: 2px 0;
 }
 
-.stream-video-text-source,
-.stream-video-text-sources {
-  display: none;
+.stream-video-info-single {
+  flex: 1 1 100%;
+}
+
+.stream-video-info-content {
+  overflow-wrap: anywhere;
+}
+
+.stream-video-info-content img,
+.stream-video-info-content video,
+.stream-video-info-content iframe {
+  max-width: 100%;
+}
+
+.stream-video-info-content img {
+  height: auto;
 }
 
 .playlist-item.drag-over {

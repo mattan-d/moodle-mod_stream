@@ -24,7 +24,7 @@
         "cmid": 123,
         "includeaudio": false,
         "videos": [
-            { "id": "vid1", "title": "Video 1", "thumbnail": "url/to/thumb1.jpg", "duration": "10:00", "active": true, "viewed": true },
+            { "id": "vid1", "title": "Video 1", "thumbnail": "url/to/thumb1.jpg", "duration": "10:00", "active": true, "viewed": true, "hasvideotext": true, "videotext": "<p>About this video</p>" },
             { "id": "vid2", "title": "Video 2", "thumbnail": "url/to/thumb2.jpg", "duration": "05:30", "viewed": false }
         ],
         "initial_player": "<iframe...>",
@@ -43,6 +43,11 @@
                     <div class="playlist-item-details">
                         <div class="playlist-item-title">{{title}}</div>
                         <div class="playlist-item-duration">{{duration}}</div>
+                        {{#hasvideotext}}
+                        <button type="button" class="btn btn-link btn-sm stream-video-info-button" data-identifier="{{id}}" data-title="{{title}}" aria-haspopup="dialog" aria-label="{{#str}}moreinformation, mod_stream{{/str}}: {{title}}">
+                            <i class="icon fa fa-info-circle fa-fw" aria-hidden="true"></i>{{#str}}moreinformation, mod_stream{{/str}}
+                        </button>
+                        {{/hasvideotext}}
                     </div>
                     {{#viewed}}
                         <span class="badge badge-success playlist-viewed-badge">{{#str}}viewed, mod_stream{{/str}}</span>
@@ -57,21 +62,19 @@
         {{{initial_player}}}
     </div>
     {{^show_playlist}}
-        {{#has_current_video_text}}
-        <div class="stream-current-video-text">{{{current_video_text}}}</div>
-        {{/has_current_video_text}}
-        {{^has_current_video_text}}
-        <div class="stream-current-video-text" hidden></div>
-        {{/has_current_video_text}}
-    {{/show_playlist}}
-    {{#show_playlist}}
-    <div class="stream-current-video-text" {{^has_current_video_text}}hidden{{/has_current_video_text}}>{{{current_video_text}}}</div>
-    <div class="stream-video-text-sources" hidden>
-        {{#videos}}
-        {{#hasvideotext}}
-        <div class="stream-video-text-source" data-identifier="{{id}}">{{{videotext}}}</div>
-        {{/hasvideotext}}
-        {{/videos}}
+    {{#videos}}
+    {{#hasvideotext}}
+    <div class="stream-video-info-single">
+        <button type="button" class="btn btn-link stream-video-info-button" data-identifier="{{id}}" data-title="{{title}}" aria-haspopup="dialog">
+            <i class="icon fa fa-info-circle fa-fw" aria-hidden="true"></i>{{#str}}moreinformation, mod_stream{{/str}}
+        </button>
     </div>
+    {{/hasvideotext}}
+    {{/videos}}
     {{/show_playlist}}
+    {{#videos}}
+    {{#hasvideotext}}
+    <template class="stream-video-text-source" data-identifier="{{id}}">{{{videotext}}}</template>
+    {{/hasvideotext}}
+    {{/videos}}
 </div>

@@ -308,8 +308,6 @@ $template_data = [
 // Add current video (first video by default)
 if (!empty($videos)) {
     $template_data['current_video'] = $videos[0];
-    $template_data['current_video_text'] = $videos[0]->videotext ?? '';
-    $template_data['has_current_video_text'] = !empty($videos[0]->hasvideotext);
     // Mark first video as active
     $videos[0]->active = true;
 }

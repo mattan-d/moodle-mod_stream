@@ -1,4 +1,4 @@
-define(['jquery', 'core/ajax', 'core/str'], function($, ajax, str) {
+define(['jquery', 'core/ajax', 'core/str', 'core/modal', 'core/notification'], function($, ajax, str, Modal, Notification) {
     'use strict';
 
     /**
@@ -343,24 +343,29 @@ define(['jquery', 'core/ajax', 'core/str'], function($, ajax, str) {
     };
 
     /**
-     * Show the saved text for the selected playlist video.
+     * Open the saved content of a video in a modal.
      *
-     * @param {jQuery} container
-     * @param {jQuery} playlistItem
+     * @param {HTMLElement} button
+     * @return {Promise}
      */
-    var updateVideoText = function(container, playlistItem) {
-        var textBox = container.find('.stream-current-video-text').first();
-        if (!textBox.length) {
-            return;
+    var openVideoInfo = function(button) {
+        var identifier = button.getAttribute('data-identifier');
+        var source = $(button).closest('.stream-playlist-container').find('.stream-video-text-source').filter(function() {
+            return this.getAttribute('data-identifier') === identifier;
+        }).get(0);
+        if (!source) {
+            return Promise.resolve();
         }
-        var identifier = playlistItem.attr('data-identifier');
-        var source = container.find('.stream-video-text-source[data-identifier="' + identifier + '"]').first();
-        var html = source.length ? source.html() : '';
-        if (html && String(html).trim() !== '') {
-            textBox.html(html).removeAttr('hidden');
-        } else {
-            textBox.empty().attr('hidden', 'hidden');
-        }
+
+        return Modal.create({
+            // The modal title is rendered as HTML, so escape the plain-text video name.
+            title: $('<div>').text(button.getAttribute('data-title') || '').html(),
+            body: '<div class="stream-video-info-content">' + source.innerHTML + '</div>',
+            large: true,
+            show: true,
+            removeOnClose: true,
+            returnElement: button
+        }).catch(Notification.exception);
     };
 
     var loadPlaylistItem = function(playlistItem, autoplay) {
@@ -414,7 +419,6 @@ define(['jquery', 'core/ajax', 'core/str'], function($, ajax, str) {
             }
         }])[0].done(function(response) {
             mainVideoContainer.html(response.html);
-            updateVideoText(container, playlistItem);
             setupPlayerTiming(mainVideoContainer, playlistItem, container, !!autoplay);
         }).fail(function() {
             mainVideoContainer.html('<div class="alert alert-danger">Failed to load video.</div>');
@@ -434,6 +438,12 @@ define(['jquery', 'core/ajax', 'core/str'], function($, ajax, str) {
 
             $('.playlist-item').on('click', function() {
                 loadPlaylistItem($(this), false);
+            });
+
+            $('.stream-video-info-button').on('click', function(event) {
+                // Reading about a video must not switch the one being played.
+                event.stopPropagation();
+                openVideoInfo(this);
             });
 
             window.addEventListener('message', onStreamMessage);
